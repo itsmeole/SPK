@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Login Pengelola — SPK Pemilihan Metode Pemadaman Karhutla">
+  <title>Login Pengelola — Karhutla SMART</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23071e14'/%3E%3Cpath d='M16 6L23 16H18.5L22 23H10L13.5 16H9L16 6Z' fill='%2384cc16'/%3E%3Crect x='14.5' y='23' width='3' height='4' fill='%2384cc16'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+  <section class="login-screen" aria-label="Halaman Login">
+    <div class="login-card">
+      <div class="login-header">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 28 28" width="22" height="22" fill="none">
+            <path d="M14 3L21.5 13H17L21 20.5H7L11 13H6.5L14 3Z" fill="#84cc16"/>
+            <rect x="12.5" y="20.5" width="3" height="4.5" rx="1" fill="#84cc16"/>
+          </svg>
+        </div>
+        <div>
+          <span class="login-kicker">Karhutla SPK • SMART</span>
+          <h1 class="login-title">Masuk Pengelola</h1>
+        </div>
+      </div>
+
+      <div class="login-body">
+        <div id="login-error" class="alert alert-danger hidden" role="alert"></div>
+
+        <form id="login-form" class="form-stack" novalidate>
+          <div class="form-group">
+            <label for="login-username">Username</label>
+            <input type="text" id="login-username" name="username" autocomplete="username" required placeholder="Masukkan username">
+          </div>
+          <div class="form-group">
+            <label for="login-password">Kata Sandi</label>
+            <input type="password" id="login-password" name="password" autocomplete="current-password" required placeholder="Masukkan kata sandi">
+          </div>
+          <button type="submit" class="btn btn-primary btn-block">Masuk</button>
+        </form>
+
+        <div class="login-back-row">
+          <a href="../" class="link-subtle">&larr; Kembali ke Perhitungan SMART</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <script src="../js/data.js"></script>
+  <script>
+    (() => {
+      const SESSION_KEY = 'spk_smart_session_user_id';
+      const db = DB.load();
+
+      const existingId = sessionStorage.getItem(SESSION_KEY);
+      if (existingId && db.pengguna.some(u => String(u.id_pengguna) === String(existingId))) {
+        window.location.replace('../');
+        return;
+      }
+
+      const form = document.getElementById('login-form');
+      const errBox = document.getElementById('login-error');
+      const userInput = document.getElementById('login-username');
+      const passInput = document.getElementById('login-password');
+
+      userInput.focus();
+
+      form.addEventListener('submit', e => {
+        e.preventDefault();
+        const username = userInput.value.trim();
+        const password = passInput.value;
+
+        const found = db.pengguna.find(
+          u => u.username.toLowerCase() === username.toLowerCase() && u.password === password
+        );
+
+        if (!found) {
+          errBox.textContent = 'Username atau kata sandi tidak sesuai.';
+          errBox.classList.remove('hidden');
+          passInput.value = '';
+          passInput.focus();
+          return;
+        }
+
+        errBox.classList.add('hidden');
+        sessionStorage.setItem(SESSION_KEY, String(found.id_pengguna));
+        window.location.replace('../');
+      });
+    })();
+  </script>
+</body>
+</html>

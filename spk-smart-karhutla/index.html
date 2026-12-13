@@ -1,0 +1,545 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Sistem Pendukung Keputusan Pemilihan Metode Pemadaman Kebakaran Hutan dan Lahan Menggunakan Metode SMART">
+  <title>Karhutla SMART — SPK Pemadaman</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23071e14'/%3E%3Cpath d='M16 6L23 16H18.5L22 23H10L13.5 16H9L16 6Z' fill='%2384cc16'/%3E%3Crect x='14.5' y='23' width='3' height='4' fill='%2384cc16'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <a href="#main-content" class="skip-link">Langsung ke konten</a>
+
+  <!-- Toast Notification -->
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+  <!-- Mobile Sidebar Backdrop -->
+  <div id="sidebar-backdrop" class="sidebar-backdrop hidden no-print"></div>
+
+  <div id="app-shell" class="app-shell">
+    <!-- LEFT FOREST SIDEBAR -->
+    <aside id="app-sidebar" class="sidebar no-print" aria-label="Navigasi Utama">
+      <div class="sidebar-brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 28 28" width="22" height="22" fill="none">
+            <path d="M14 3L21.5 13H17L21 20.5H7L11 13H6.5L14 3Z" fill="#84cc16"/>
+            <rect x="12.5" y="20.5" width="3" height="4.5" rx="1" fill="#84cc16"/>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <strong>Karhutla SPK</strong>
+          <span>Metode SMART</span>
+        </div>
+      </div>
+
+      <nav id="primary-nav-list" class="sidebar-nav">
+        <div class="nav-group-label">Utama</div>
+        <button type="button" class="nav-item active" data-page="perhitungan">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="2" width="16" height="20" rx="2"/><line x1="8" y1="6" x2="16" y2="6"/><line x1="8" y1="11" x2="10" y2="11"/><line x1="14" y1="11" x2="16" y2="11"/><line x1="8" y1="15" x2="10" y2="15"/><line x1="14" y1="15" x2="16" y2="15"/></svg>
+          <span>Perhitungan SMART</span>
+        </button>
+        <button type="button" class="nav-item" data-page="dashboard">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+          <span>Ringkasan</span>
+        </button>
+
+        <div class="nav-group-label">Data Master</div>
+        <button type="button" class="nav-item" data-page="kriteria">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/></svg>
+          <span>Kriteria</span>
+        </button>
+        <button type="button" class="nav-item" data-page="alternatif">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>
+          <span>Alternatif</span>
+        </button>
+        <button type="button" class="nav-item" data-page="aturan">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg>
+          <span>Aturan Saring</span>
+        </button>
+
+        <div class="nav-group-label auth-staff-only hidden">Pengelola</div>
+        <button type="button" class="nav-item auth-staff-only hidden" data-page="penilaian">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20V10"/><path d="M18 20V4"/><path d="M6 20v-4"/></svg>
+          <span>Bobot &amp; Nilai</span>
+        </button>
+        <button type="button" class="nav-item admin-only hidden" data-page="pengguna">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+          <span>Pengguna</span>
+        </button>
+
+        <div class="nav-group-label">Bantuan</div>
+        <a href="docs/index.html" class="nav-item">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
+          <span>Dokumentasi (/docs)</span>
+        </a>
+      </nav>
+
+      <!-- Sidebar Session Footer -->
+      <div class="sidebar-footer">
+        <div id="public-session-info" class="sidebar-user-card">
+          <div class="user-avatar">P</div>
+          <div class="user-meta">
+            <strong>Akses Publik</strong>
+            <span>Mode Simulasi</span>
+          </div>
+        </div>
+
+        <div id="auth-session-box" class="sidebar-auth-card hidden">
+          <div class="sidebar-user-row">
+            <div class="user-avatar user-avatar-active">A</div>
+            <div class="user-meta">
+              <strong id="sidebar-user-name">Administrator</strong>
+              <span id="topbar-role-badge">Administrator</span>
+            </div>
+          </div>
+          <div class="sidebar-auth-actions">
+            <button type="button" id="btn-reset-data" class="btn-sidebar-ghost admin-only" title="Reset ke data awal">Reset</button>
+            <button type="button" id="btn-logout" class="btn-sidebar-solid">Keluar</button>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- MAIN CONTENT WORKSPACE -->
+    <div class="workspace">
+      <!-- Compact Topbar -->
+      <header class="topbar no-print">
+        <div class="topbar-left">
+          <button type="button" id="btn-toggle-nav" class="btn-icon-toggle" aria-expanded="false" aria-controls="app-sidebar" aria-label="Buka menu">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+          </button>
+          <div>
+            <div class="breadcrumb" id="page-breadcrumb">Utama / Perhitungan SMART</div>
+            <h1 id="page-title" class="page-title">Perhitungan Metode SMART</h1>
+            <p id="page-subtitle" class="page-subtitle">Pilih kondisi lapangan untuk menentukan metode pemadaman terbaik</p>
+          </div>
+        </div>
+      </header>
+
+      <main id="main-content" class="content-area">
+        <!-- PAGE: PERHITUNGAN SMART -->
+        <section id="page-perhitungan" class="page-section active">
+          <div class="print-header">
+            <div class="print-inst">SISTEM PENDUKUNG KEPUTUSAN PENGENDALIAN KARHUTLA</div>
+            <h2>LAPORAN REKOMENDASI METODE PEMADAMAN</h2>
+            <p>Metode Simple Multi-Attribute Rating Technique (SMART)</p>
+            <p id="print-timestamp" class="print-meta"></p>
+          </div>
+
+          <!-- Compact Condition Input Card -->
+          <article class="card no-print">
+            <div class="card-header">
+              <div>
+                <h2>Kondisi Lapangan</h2>
+              </div>
+              <div class="preset-chips">
+                <button type="button" id="btn-preset-proposal" class="chip-btn">Lahan Gambut</button>
+                <button type="button" id="btn-preset-all-ok" class="chip-btn">Semua Tersedia</button>
+                <button type="button" id="btn-preset-none" class="chip-btn">Terbatas</button>
+              </div>
+            </div>
+
+            <div class="card-body">
+              <form id="condition-form">
+                <div class="condition-grid" id="condition-inputs"></div>
+                <div class="form-actions-bar">
+                  <div class="expert-filter-inline" id="expert-summary-text"></div>
+                  <div class="btn-group">
+                    <button type="button" id="btn-print-report" class="btn btn-secondary hidden">Cetak</button>
+                    <button type="submit" class="btn btn-primary">Hitung SMART</button>
+                  </div>
+                </div>
+              </form>
+            </div>
+          </article>
+
+          <div id="smart-alert-area"></div>
+
+          <!-- Calculation Results -->
+          <div id="smart-results-area" class="results-stack hidden">
+            <article class="card print-only-block">
+              <div class="card-header"><h2>Kondisi Masukan</h2></div>
+              <div class="card-body"><div id="print-condition-summary" class="print-cond-grid"></div></div>
+            </article>
+
+            <!-- Hero Recommendation + Ranking Bar Chart -->
+            <div class="two-col-layout">
+              <article class="card hero-forest-card" id="recommendation-hero"></article>
+              <article class="card no-print">
+                <div class="card-header">
+                  <h2>Perbandingan Skor Akhir</h2>
+                </div>
+                <div class="card-body">
+                  <div id="ranking-bars" class="bar-chart"></div>
+                </div>
+              </article>
+            </div>
+
+            <!-- Screening Results -->
+            <article class="card">
+              <div class="card-header">
+                <h2>Penyaringan Kelayakan</h2>
+              </div>
+              <div class="card-body">
+                <div class="table-wrap" id="screening-result-grid"></div>
+              </div>
+            </article>
+
+            <!-- SMART Breakdown Tables -->
+            <article class="card">
+              <div class="card-header">
+                <h2>Rincian Perhitungan SMART</h2>
+              </div>
+              <div class="card-body">
+                <div class="subtable-block">
+                  <h3>Bobot &amp; Normalisasi</h3>
+                  <div class="table-wrap" id="result-weights-table"></div>
+                </div>
+                <div class="subtable-block">
+                  <h3>Skor &amp; Peringkat Akhir</h3>
+                  <div class="table-wrap" id="result-final-table"></div>
+                </div>
+
+                <div class="subtable-block">
+                  <h3>Matriks Nilai Alternatif</h3>
+                  <div class="table-wrap" id="result-matrix-table"></div>
+                </div>
+
+                <div class="subtable-block">
+                  <h3>Matriks Utilitas <em>u<sub>ij</sub></em></h3>
+                  <div class="table-wrap" id="result-utility-table"></div>
+                </div>
+              </div>
+            </article>
+
+            <!-- Sensitivity Analysis -->
+            <article class="card">
+              <div class="card-header">
+                <h2>Analisis Sensitivitas (±10%)</h2>
+                <div id="sensitivity-badge"></div>
+              </div>
+              <div class="card-body">
+                <div class="table-wrap" id="result-sensitivity-table"></div>
+              </div>
+            </article>
+
+            <!-- Formal Print Signature Footer -->
+            <div class="print-only-block print-signature">
+              <p>Laporan ini dihasilkan secara otomatis oleh Sistem Pendukung Keputusan Pemilihan Metode Pemadaman Kebakaran Hutan dan Lahan menggunakan metode Simple Multi-Attribute Rating Technique (SMART).</p>
+              <div class="print-sign-grid">
+                <div>
+                  <span>Mengetahui,</span><br>
+                  <span>Koordinator Pengendalian Karhutla</span>
+                  <div class="print-sign-line"></div>
+                </div>
+                <div>
+                  <span>Petugas Penilai Lapangan</span>
+                  <div class="print-sign-line"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- PAGE: RINGKASAN / DASHBOARD -->
+        <section id="page-dashboard" class="page-section">
+          <div class="summary-strip" id="dashboard-kpis"></div>
+
+          <div class="two-col-layout">
+            <article class="card">
+              <div class="card-header">
+                <h2>Alur Metode SMART</h2>
+                <button type="button" class="btn btn-primary btn-sm" data-goto="perhitungan">Buka Kalkulator</button>
+              </div>
+              <div class="card-body">
+                <table class="table table-compact">
+                  <thead>
+                    <tr>
+                      <th style="width:44px;">#</th>
+                      <th>Tahap</th>
+                      <th>Ringkasan</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td class="num"><strong>1</strong></td>
+                      <td><strong>Kondisi Lapangan</strong></td>
+                      <td>6 parameter: lahan, akses, air, helikopter, jarak pandang, awan.</td>
+                    </tr>
+                    <tr>
+                      <td class="num"><strong>2</strong></td>
+                      <td><strong>Penyaringan</strong></td>
+                      <td>Metode yang tidak memenuhi syarat lapangan otomatis gugur.</td>
+                    </tr>
+                    <tr>
+                      <td class="num"><strong>3</strong></td>
+                      <td><strong>Normalisasi</strong></td>
+                      <td>Rata-rata bobot pakar (10–100) dinormalisasi menjadi total 1,000.</td>
+                    </tr>
+                    <tr>
+                      <td class="num"><strong>4</strong></td>
+                      <td><strong>Utilitas &amp; Skor</strong></td>
+                      <td>Konversi skala 1–5 ke utilitas 0–100 lalu dijumlahkan terbobot.</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </article>
+
+            <article class="card">
+              <div class="card-header">
+                <h2>Simulasi Lahan Gambut</h2>
+              </div>
+              <div class="card-body" id="dashboard-preview-ranking"></div>
+            </article>
+          </div>
+
+          <article class="card">
+            <div class="card-header">
+              <h2>Bobot Kriteria Aktif</h2>
+              <button type="button" class="btn btn-secondary btn-sm auth-staff-only hidden" data-goto="penilaian">Ubah Bobot</button>
+            </div>
+            <div class="card-body">
+              <div class="table-wrap" id="dashboard-criteria-table"></div>
+            </div>
+          </article>
+        </section>
+
+        <!-- PAGE: DATA KRITERIA -->
+        <section id="page-kriteria" class="page-section">
+          <article class="card">
+            <div class="card-header">
+              <h2>Data Kriteria</h2>
+              <button type="button" id="btn-add-kriteria" class="btn btn-primary btn-sm admin-only hidden">+ Tambah</button>
+            </div>
+            <div class="card-body">
+              <div class="table-wrap" id="kriteria-table-wrap"></div>
+            </div>
+          </article>
+
+          <article id="kriteria-form-panel" class="card hidden">
+            <div class="card-header">
+              <h2 id="kriteria-form-title">Formulir Kriteria</h2>
+              <button type="button" class="btn btn-secondary btn-sm" id="btn-cancel-kriteria">Tutup</button>
+            </div>
+            <div class="card-body">
+              <form id="kriteria-form" class="form-grid" novalidate>
+                <input type="hidden" id="kriteria-id">
+                <div class="form-group">
+                  <label for="kriteria-kode">Kode</label>
+                  <input type="text" id="kriteria-kode" required placeholder="C7" maxlength="10">
+                </div>
+                <div class="form-group">
+                  <label for="kriteria-nama">Nama Kriteria</label>
+                  <input type="text" id="kriteria-nama" required placeholder="Dampak lingkungan">
+                </div>
+                <div class="form-group">
+                  <label for="kriteria-atribut">Atribut</label>
+                  <select id="kriteria-atribut" required>
+                    <option value="manfaat">Manfaat (Benefit)</option>
+                    <option value="biaya">Biaya (Cost)</option>
+                  </select>
+                </div>
+                <div class="form-group form-span-full">
+                  <label for="kriteria-keterangan">Keterangan</label>
+                  <textarea id="kriteria-keterangan" rows="2" placeholder="Penjelasan singkat"></textarea>
+                </div>
+                <div class="form-span-full form-error hidden" id="kriteria-form-error"></div>
+                <div class="form-span-full btn-group">
+                  <button type="submit" class="btn btn-primary">Simpan</button>
+                </div>
+              </form>
+            </div>
+          </article>
+        </section>
+
+        <!-- PAGE: DATA ALTERNATIF -->
+        <section id="page-alternatif" class="page-section">
+          <article class="card">
+            <div class="card-header">
+              <h2>Data Alternatif</h2>
+              <button type="button" id="btn-add-alternatif" class="btn btn-primary btn-sm admin-only hidden">+ Tambah</button>
+            </div>
+            <div class="card-body">
+              <div class="table-wrap" id="alternatif-table-wrap"></div>
+            </div>
+          </article>
+
+          <article id="alternatif-form-panel" class="card hidden">
+            <div class="card-header">
+              <h2 id="alternatif-form-title">Formulir Alternatif</h2>
+              <button type="button" class="btn btn-secondary btn-sm" id="btn-cancel-alternatif">Tutup</button>
+            </div>
+            <div class="card-body">
+              <form id="alternatif-form" class="form-grid" novalidate>
+                <input type="hidden" id="alternatif-id">
+                <div class="form-group">
+                  <label for="alternatif-kode">Kode</label>
+                  <input type="text" id="alternatif-kode" required placeholder="A6" maxlength="10">
+                </div>
+                <div class="form-group">
+                  <label for="alternatif-nama">Nama Metode</label>
+                  <input type="text" id="alternatif-nama" required placeholder="Pembasahan terpadu">
+                </div>
+                <div class="form-group form-span-full">
+                  <label for="alternatif-deskripsi">Deskripsi</label>
+                  <textarea id="alternatif-deskripsi" rows="2" placeholder="Mekanisme kerja singkat"></textarea>
+                </div>
+                <div class="form-span-full form-error hidden" id="alternatif-form-error"></div>
+                <div class="form-span-full btn-group">
+                  <button type="submit" class="btn btn-primary">Simpan</button>
+                </div>
+              </form>
+            </div>
+          </article>
+        </section>
+
+        <!-- PAGE: ATURAN PENYARINGAN -->
+        <section id="page-aturan" class="page-section">
+          <article class="card">
+            <div class="card-header">
+              <h2>Aturan Penyaringan</h2>
+              <button type="button" id="btn-add-aturan" class="btn btn-primary btn-sm admin-only hidden">+ Tambah</button>
+            </div>
+            <div class="card-body">
+              <div class="table-wrap" id="aturan-table-wrap"></div>
+            </div>
+          </article>
+
+          <article id="aturan-form-panel" class="card hidden">
+            <div class="card-header">
+              <h2>Tambah Syarat Penyaringan</h2>
+              <button type="button" class="btn btn-secondary btn-sm" id="btn-cancel-aturan">Tutup</button>
+            </div>
+            <div class="card-body">
+              <form id="aturan-form" class="form-grid" novalidate>
+                <div class="form-group">
+                  <label for="aturan-alternatif">Alternatif</label>
+                  <select id="aturan-alternatif" required></select>
+                </div>
+                <div class="form-group">
+                  <label for="aturan-kondisi">Parameter Kondisi</label>
+                  <select id="aturan-kondisi" required></select>
+                </div>
+                <div class="form-group">
+                  <label for="aturan-syarat">Nilai Syarat</label>
+                  <select id="aturan-syarat" required></select>
+                </div>
+                <div class="form-span-full form-error hidden" id="aturan-form-error"></div>
+                <div class="form-span-full btn-group">
+                  <button type="submit" class="btn btn-primary">Simpan</button>
+                </div>
+              </form>
+            </div>
+          </article>
+        </section>
+
+        <!-- PAGE: BOBOT & PENILAIAN PAKAR -->
+        <section id="page-penilaian" class="page-section">
+          <article class="card">
+            <div class="card-header">
+              <h2>Bobot Kriteria (10 – 100)</h2>
+              <div class="expert-selector-wrap">
+                <label for="select-expert">Pakar:</label>
+                <select id="select-expert"></select>
+              </div>
+            </div>
+            <div class="card-body">
+              <div id="weight-error" class="alert alert-danger hidden" role="alert"></div>
+              <form id="weight-form" novalidate>
+                <div class="table-wrap" id="weight-table-wrap"></div>
+                <div class="form-actions-bar pakar-edit-only">
+                  <span class="helper-note">Rentang valid: 10 – 100</span>
+                  <button type="submit" class="btn btn-primary">Simpan Bobot</button>
+                </div>
+              </form>
+            </div>
+          </article>
+
+          <article class="card">
+            <div class="card-header">
+              <h2>Matriks Penilaian Alternatif (1 – 5)</h2>
+            </div>
+            <div class="card-body">
+              <div id="score-error" class="alert alert-danger hidden" role="alert"></div>
+              <form id="score-form" novalidate>
+                <div class="table-wrap" id="score-matrix-wrap"></div>
+                <div class="form-actions-bar pakar-edit-only">
+                  <span class="helper-note">Skala valid: 1 – 5</span>
+                  <button type="submit" class="btn btn-primary">Simpan Nilai</button>
+                </div>
+              </form>
+            </div>
+          </article>
+
+          <article class="card">
+            <div class="card-header">
+              <h2>Agregasi Rata-Rata Multi-Pakar</h2>
+            </div>
+            <div class="card-body">
+              <div class="table-wrap" id="aggregated-preview-wrap"></div>
+            </div>
+          </article>
+        </section>
+
+        <!-- PAGE: MANAJEMEN PENGGUNA -->
+        <section id="page-pengguna" class="page-section">
+          <article class="card">
+            <div class="card-header">
+              <h2>Akun Pengguna</h2>
+              <button type="button" id="btn-add-pengguna" class="btn btn-primary btn-sm">+ Tambah</button>
+            </div>
+            <div class="card-body">
+              <div class="table-wrap" id="pengguna-table-wrap"></div>
+            </div>
+          </article>
+
+          <article id="pengguna-form-panel" class="card hidden">
+            <div class="card-header">
+              <h2 id="pengguna-form-title">Formulir Pengguna</h2>
+              <button type="button" class="btn btn-secondary btn-sm" id="btn-cancel-pengguna">Tutup</button>
+            </div>
+            <div class="card-body">
+              <form id="pengguna-form" class="form-grid" novalidate>
+                <input type="hidden" id="pengguna-id">
+                <div class="form-group">
+                  <label for="pengguna-nama">Nama Lengkap</label>
+                  <input type="text" id="pengguna-nama" required placeholder="Dr. Budi Santoso">
+                </div>
+                <div class="form-group">
+                  <label for="pengguna-username">Username</label>
+                  <input type="text" id="pengguna-username" required placeholder="pakar2">
+                </div>
+                <div class="form-group">
+                  <label for="pengguna-password">Kata Sandi</label>
+                  <input type="text" id="pengguna-password" required placeholder="Minimal 3 karakter">
+                </div>
+                <div class="form-group">
+                  <label for="pengguna-peran">Peran</label>
+                  <select id="pengguna-peran" required>
+                    <option value="admin">Admin</option>
+                    <option value="pakar">Pakar</option>
+                    <option value="pengguna">Pengguna</option>
+                  </select>
+                </div>
+                <div class="form-span-full form-error hidden" id="pengguna-form-error"></div>
+                <div class="form-span-full btn-group">
+                  <button type="submit" class="btn btn-primary">Simpan</button>
+                </div>
+              </form>
+            </div>
+          </article>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script src="js/data.js"></script>
+  <script src="js/smart.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
