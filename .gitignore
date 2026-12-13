@@ -1,0 +1,15 @@
+# Dokumen laporan, proposal, dan presentasi
+*.docx
+*.doc
+*.pptx
+*.ppt
+*.pdf
+*.xlsx
+*.xls
+
+# File sementara Microsoft Office
+~$*
+
+# File sistem
+.DS_Store
+Thumbs.db
