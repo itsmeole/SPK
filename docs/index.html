@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="description" content="Dokumentasi Sistem dan Perhitungan Step-by-Step Metode SMART — SPK Pemadaman Karhutla">
-  <title>Dokumentasi (/docs) — Karhutla SMART</title>
+  <meta name="description" content="Dokumentasi Sistem dan Perhitungan Step-by-Step Metode COPRAS — SPK Pemadaman Karhutla">
+  <title>Dokumentasi (/docs) — Karhutla COPRAS</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23071e14'/%3E%3Cpath d='M16 6L23 16H18.5L22 23H10L13.5 16H9L16 6Z' fill='%2384cc16'/%3E%3Crect x='14.5' y='23' width='3' height='4' fill='%2384cc16'/%3E%3C/svg%3E">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -79,16 +79,16 @@
           <span>3. Langkah 1: Penyaringan</span>
         </a>
         <a href="#langkah-2" class="nav-item">
-          <span>4. Langkah 2: Normalisasi</span>
+          <span>4. Langkah 2: Bobot &amp; Matriks</span>
         </a>
         <a href="#langkah-3" class="nav-item">
-          <span>5. Langkah 3: Matriks Nilai</span>
+          <span>5. Langkah 3: Normalisasi</span>
         </a>
         <a href="#langkah-4" class="nav-item">
-          <span>6. Langkah 4: Utilitas</span>
+          <span>6. Langkah 4: S+ dan S-</span>
         </a>
         <a href="#langkah-5" class="nav-item">
-          <span>7. Langkah 5: Skor Akhir</span>
+          <span>7. Langkah 5: Qi &amp; Utilitas Ui</span>
         </a>
 
         <div class="nav-group-label">Aplikasi</div>
@@ -103,9 +103,9 @@
       <header class="topbar no-print">
         <div class="topbar-left">
           <div>
-            <div class="breadcrumb">Dokumentasi / Panduan &amp; Perhitungan SMART</div>
+            <div class="breadcrumb">Dokumentasi / Panduan &amp; Perhitungan COPRAS</div>
             <h1 class="page-title">Dokumentasi Sistem SPK Karhutla</h1>
-            <p class="page-subtitle">Panduan penggunaan aplikasi dan perhitungan detail metode SMART</p>
+            <p class="page-subtitle">Panduan penggunaan aplikasi dan perhitungan detail metode COPRAS</p>
           </div>
         </div>
       </header>
@@ -118,11 +118,11 @@
           </div>
           <div class="card-body">
             <ol class="docs-list">
-              <li><strong>Buka Halaman Perhitungan SMART:</strong> Halaman utama langsung menampilkan form kondisi kebakaran lapangan tanpa perlu login terlebih dahulu.</li>
+              <li><strong>Buka Halaman Perhitungan COPRAS:</strong> Halaman utama langsung menampilkan form kondisi kebakaran lapangan tanpa perlu login terlebih dahulu.</li>
               <li><strong>Tentukan Kondisi Lapangan:</strong> Pilih 6 parameter aktual lokasi kebakaran (<em>Jenis Lahan, Akses Darat, Sumber Air, Helikopter/Pesawat, Jarak Pandang Udara,</em> dan <em>Awan Potensial</em>), atau gunakan tombol cepat (<em>Lahan Gambut</em>, <em>Semua Tersedia</em>, <em>Terbatas</em>).</li>
-              <li><strong>Proses Perhitungan:</strong> Klik tombol <strong>Hitung SMART</strong> untuk menjalankan tahap penyaringan kelayakan dan perankingan metode SMART secara otomatis.</li>
-              <li><strong>Tinjau Hasil &amp; Sensitivitas:</strong> Sistem menampilkan kartu Rekomendasi Utama, grafik perbandingan skor, status kelayakan tiap metode, tabel rincian perhitungan (bobot, matriks nilai, utilitas, skor akhir), serta uji kestabilan sensitivitas ±10%.</li>
-              <li><strong>Cetak Laporan Resmi:</strong> Klik tombol <strong>Cetak</strong> untuk mencetak atau menyimpan PDF laporan formal berformat standar (font Times New Roman, tabel bergaris hitam, dan kolom pengesahan).</li>
+              <li><strong>Proses Perhitungan:</strong> Klik tombol <strong>Hitung COPRAS</strong> untuk menjalankan tahap penyaringan kondisional dan perankingan metode COPRAS secara otomatis.</li>
+              <li><strong>Tinjau Hasil &amp; Sensitivitas:</strong> Sistem menampilkan kartu Rekomendasi Utama, grafik perbandingan skor utilitas (<em>U<sub>i</sub></em>), status kelayakan tiap metode, tabel rincian perhitungan (bobot, matriks awal, matriks ternormalisasi terbobot, nilai <em>S<sub>+i</sub></em>, <em>S<sub>-i</sub></em>, <em>Q<sub>i</sub></em>, <em>U<sub>i</sub></em>), serta uji kestabilan sensitivitas ±10%.</li>
+              <li><strong>Cetak Laporan Resmi:</strong> Klik tombol <strong>Cetak</strong> untuk mencetak atau menyimpan PDF laporan formal (font Times New Roman, tabel bergaris hitam, dan kolom pengesahan).</li>
               <li><strong>Pengelolaan Data Master &amp; Pakar (Opsional):</strong> Pengelola (Admin/Pakar) dapat mengakses rute <code>/login</code> untuk menambah kriteria, alternatif, aturan penyaringan, maupun mengisi bobot dan nilai dari beberapa pakar.</li>
             </ol>
           </div>
@@ -134,7 +134,7 @@
             <h2>2. Permisalan Kondisi &amp; Data Awal</h2>
           </div>
           <div class="card-body">
-            <p>Untuk memahami alur perhitungan SMART secara rinci, digunakan permisalan skenario kebakaran berikut:</p>
+            <p>Untuk memahami alur perhitungan COPRAS (<em>Complex Proportional Assessment</em>) secara rinci, digunakan permisalan skenario kebakaran berikut:</p>
             <div class="docs-formula">
 Jenis Lahan = Lahan Gambut | Akses Darat = Tersedia | Sumber Air = Tersedia dalam Jangkauan<br>
 Helikopter/Pesawat = Tersedia | Jarak Pandang = Memadai | Awan Potensial = Tidak Ada Awan Potensial
@@ -146,11 +146,11 @@ Helikopter/Pesawat = Tersedia | Jarak Pandang = Memadai | Awan Potensial = Tidak
         <!-- 3. LANGKAH 1: PENYARINGAN -->
         <article id="langkah-1" class="card">
           <div class="card-header">
-            <h2>3. Langkah 1 — Penyaringan Kondisi Lapangan (Screening)</h2>
+            <h2>3. Langkah 1 — Penyaringan Kondisional (Pre-Screening)</h2>
           </div>
           <div class="card-body">
             <span class="docs-step-badge">Tahap Penyaringan</span>
-            <p>Setiap metode diperiksa terhadap syarat kelayakan kondisi lapangan. Metode yang tidak memenuhi minimal satu syarat otomatis <strong>Gugur</strong> dan tidak diikutkan pada perankingan SMART.</p>
+            <p>Setiap metode diperiksa terhadap syarat kelayakan kondisi lapangan. Metode yang tidak memenuhi minimal satu syarat otomatis <strong>Gugur</strong> dan tidak diikutkan pada perhitungan COPRAS.</p>
             <div class="table-wrap" style="margin-top:12px;">
               <table class="table table-compact">
                 <thead>
@@ -204,49 +204,14 @@ Helikopter/Pesawat = Tersedia | Jarak Pandang = Memadai | Awan Potensial = Tidak
           </div>
         </article>
 
-        <!-- 4. LANGKAH 2: PEMBOBOTAN & NORMALISASI -->
+        <!-- 4. LANGKAH 2: BOBOT & MATRIKS KEPUTUSAN -->
         <article id="langkah-2" class="card">
           <div class="card-header">
-            <h2>4. Langkah 2 — Pembobotan &amp; Normalisasi Kriteria</h2>
+            <h2>4. Langkah 2 — Normalisasi Bobot &amp; Matriks Keputusan Awal (x<sub>ij</sub>)</h2>
           </div>
           <div class="card-body">
-            <span class="docs-step-badge">Normalisasi Bobot</span>
-            <p>Bobot pakar (skala 10–100) dinormalisasi dengan membagi masing-masing bobot kriteria dengan jumlah total seluruh bobot:</p>
-            <div class="docs-formula">w_j = W_j / (W_1 + W_2 + W_3 + W_4 + W_5 + W_6) = W_j / (60 + 10 + 40 + 20 + 30 + 50) = W_j / 210</div>
-            <div class="table-wrap">
-              <table class="table table-compact">
-                <thead>
-                  <tr>
-                    <th>Kode</th>
-                    <th>Kriteria</th>
-                    <th>Atribut</th>
-                    <th class="num">Bobot Awal (W_j)</th>
-                    <th class="num">Perhitungan</th>
-                    <th class="num">Bobot Normal (w_j)</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr><td><span class="code-pill">C1</span></td><td>Efektivitas pemadaman</td><td><span class="badge badge-benefit">Manfaat</span></td><td class="num">60</td><td class="num">60 / 210</td><td class="num">0,286</td></tr>
-                  <tr><td><span class="code-pill">C2</span></td><td>Biaya operasional</td><td><span class="badge badge-cost">Biaya</span></td><td class="num">10</td><td class="num">10 / 210</td><td class="num">0,048</td></tr>
-                  <tr><td><span class="code-pill">C3</span></td><td>Waktu pengerahan</td><td><span class="badge badge-cost">Biaya</span></td><td class="num">40</td><td class="num">40 / 210</td><td class="num">0,190</td></tr>
-                  <tr><td><span class="code-pill">C4</span></td><td>Kebutuhan sumber air</td><td><span class="badge badge-cost">Biaya</span></td><td class="num">20</td><td class="num">20 / 210</td><td class="num">0,095</td></tr>
-                  <tr><td><span class="code-pill">C5</span></td><td>Kemampuan menjangkau lokasi sulit</td><td><span class="badge badge-benefit">Manfaat</span></td><td class="num">30</td><td class="num">30 / 210</td><td class="num">0,143</td></tr>
-                  <tr><td><span class="code-pill">C6</span></td><td>Keselamatan petugas</td><td><span class="badge badge-benefit">Manfaat</span></td><td class="num">50</td><td class="num">50 / 210</td><td class="num">0,238</td></tr>
-                  <tr><td colspan="3"><strong>Total</strong></td><td class="num"><strong>210</strong></td><td class="num"><strong>210 / 210</strong></td><td class="num"><strong>1,000</strong></td></tr>
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </article>
-
-        <!-- 5. LANGKAH 3: MATRIKS NILAI ALTERNATIF -->
-        <article id="langkah-3" class="card">
-          <div class="card-header">
-            <h2>5. Langkah 3 — Matriks Nilai Alternatif Layak &amp; Batas Min/Maks</h2>
-          </div>
-          <div class="card-body">
-            <span class="docs-step-badge">Matriks Keputusan</span>
-            <p>Nilai alternatif layak (A1–A4) pada skala 1–5 beserta nilai minimum (<em>c<sub>min</sub></em>) dan maksimum (<em>c<sub>max</sub></em>) tiap kriteria:</p>
+            <span class="docs-step-badge">Bobot &amp; Matriks Awal</span>
+            <p>Bobot pakar (skala 10–100) dinormalisasi dengan <code>w_j = W_j / 210</code>: C1 = <strong>0,286</strong> (60), C2 = <strong>0,048</strong> (10), C3 = <strong>0,190</strong> (40), C4 = <strong>0,095</strong> (20), C5 = <strong>0,143</strong> (30), dan C6 = <strong>0,238</strong> (50). Berikut matriks nilai awal (<em>x<sub>ij</sub></em>) alternatif layak beserta jumlah tiap kolom:</p>
             <div class="table-wrap" style="margin-top:12px;">
               <table class="table table-compact">
                 <thead>
@@ -265,32 +230,30 @@ Helikopter/Pesawat = Tersedia | Jarak Pandang = Memadai | Awan Potensial = Tidak
                   <tr><td><strong>A2 — Suntik gambut</strong></td><td class="num">5</td><td class="num">2</td><td class="num">3</td><td class="num">4</td><td class="num">2</td><td class="num">3</td></tr>
                   <tr><td><strong>A3 — Sekat bakar</strong></td><td class="num">3</td><td class="num">3</td><td class="num">4</td><td class="num">1</td><td class="num">2</td><td class="num">3</td></tr>
                   <tr><td><strong>A4 — Water bombing</strong></td><td class="num">3</td><td class="num">5</td><td class="num">3</td><td class="num">3</td><td class="num">5</td><td class="num">4</td></tr>
-                  <tr><td><strong>c<sub>min</sub></strong></td><td class="num"><strong>3</strong></td><td class="num"><strong>2</strong></td><td class="num"><strong>2</strong></td><td class="num"><strong>1</strong></td><td class="num"><strong>2</strong></td><td class="num"><strong>2</strong></td></tr>
-                  <tr><td><strong>c<sub>max</sub></strong></td><td class="num"><strong>5</strong></td><td class="num"><strong>5</strong></td><td class="num"><strong>4</strong></td><td class="num"><strong>4</strong></td><td class="num"><strong>5</strong></td><td class="num"><strong>4</strong></td></tr>
+                  <tr><td><strong>&Sigma; x<sub>ij</sub> (Jumlah Kolom)</strong></td><td class="num"><strong>14</strong></td><td class="num"><strong>12</strong></td><td class="num"><strong>12</strong></td><td class="num"><strong>12</strong></td><td class="num"><strong>11</strong></td><td class="num"><strong>12</strong></td></tr>
                 </tbody>
               </table>
             </div>
           </div>
         </article>
 
-        <!-- 6. LANGKAH 4: UTILITAS -->
-        <article id="langkah-4" class="card">
+        <!-- 5. LANGKAH 3: NORMALISASI & TERBOBOT -->
+        <article id="langkah-3" class="card">
           <div class="card-header">
-            <h2>6. Langkah 4 — Perhitungan Nilai Utilitas (u<sub>ij</sub>)</h2>
+            <h2>5. Langkah 3 — Matriks Ternormalisasi (d<sub>ij</sub>) &amp; Terbobot (d&#770;<sub>ij</sub>)</h2>
           </div>
           <div class="card-body">
-            <span class="docs-step-badge">Fungsi Utilitas Linear</span>
-            <p>Nilai mentah dikonversi ke skala 0–100 menggunakan rumus sesuai jenis atribut:</p>
+            <span class="docs-step-badge">Normalisasi Proporsional</span>
+            <p>Setiap sel dibagi jumlah kolomnya, lalu dikalikan bobot ternormalisasi kriteria:</p>
             <div class="docs-formula">
-Kriteria Manfaat (C1, C5, C6):  u_ij = ((c_ij - c_min) / (c_max - c_min)) × 100<br>
-Kriteria Biaya   (C2, C3, C4):  u_ij = ((c_max - c_ij) / (c_max - c_min)) × 100
+d_ij = x_ij / Σ x_ij     |     d̂_ij = d_ij × w_j<br>
+Contoh A4 pada C5: d_45 = 5 / 11 = 0,4545  →  d̂_45 = 0,4545 × (30/210) = 0,0649
             </div>
-            <p class="docs-note">Contoh pada <strong>A2 (Suntik gambut)</strong>: C1 = ((5 − 3) / (5 − 3)) × 100 = <strong>100,00</strong>; C2 = ((5 − 2) / (5 − 2)) × 100 = <strong>100,00</strong>; C3 = ((4 − 3) / (4 − 2)) × 100 = <strong>50,00</strong>; C4 = ((4 − 4) / (4 − 1)) × 100 = <strong>0,00</strong>; C5 = ((2 − 2) / (5 − 2)) × 100 = <strong>0,00</strong>; C6 = ((3 − 2) / (4 − 2)) × 100 = <strong>50,00</strong>.</p>
-            <div class="table-wrap" style="margin-top:12px;">
+            <div class="table-wrap">
               <table class="table table-compact">
                 <thead>
                   <tr>
-                    <th>Alternatif</th>
+                    <th>Alternatif (d&#770;<sub>ij</sub>)</th>
                     <th class="num">C1</th>
                     <th class="num">C2</th>
                     <th class="num">C3</th>
@@ -300,30 +263,48 @@ Kriteria Biaya   (C2, C3, C4):  u_ij = ((c_max - c_ij) / (c_max - c_min)) × 100
                   </tr>
                 </thead>
                 <tbody>
-                  <tr><td><strong>A1 — Pemadaman darat langsung</strong></td><td class="num">0,00</td><td class="num">100,00</td><td class="num">100,00</td><td class="num">0,00</td><td class="num">0,00</td><td class="num">0,00</td></tr>
-                  <tr><td><strong>A2 — Suntik gambut</strong></td><td class="num">100,00</td><td class="num">100,00</td><td class="num">50,00</td><td class="num">0,00</td><td class="num">0,00</td><td class="num">50,00</td></tr>
-                  <tr><td><strong>A3 — Sekat bakar</strong></td><td class="num">0,00</td><td class="num">66,67</td><td class="num">0,00</td><td class="num">100,00</td><td class="num">0,00</td><td class="num">50,00</td></tr>
-                  <tr><td><strong>A4 — Water bombing</strong></td><td class="num">0,00</td><td class="num">0,00</td><td class="num">50,00</td><td class="num">33,33</td><td class="num">100,00</td><td class="num">100,00</td></tr>
+                  <tr><td><strong>A1 — Pemadaman darat langsung</strong></td><td class="num">0,0612</td><td class="num">0,0079</td><td class="num">0,0317</td><td class="num">0,0317</td><td class="num">0,0260</td><td class="num">0,0397</td></tr>
+                  <tr><td><strong>A2 — Suntik gambut</strong></td><td class="num">0,1020</td><td class="num">0,0079</td><td class="num">0,0476</td><td class="num">0,0317</td><td class="num">0,0260</td><td class="num">0,0595</td></tr>
+                  <tr><td><strong>A3 — Sekat bakar</strong></td><td class="num">0,0612</td><td class="num">0,0119</td><td class="num">0,0635</td><td class="num">0,0079</td><td class="num">0,0260</td><td class="num">0,0595</td></tr>
+                  <tr><td><strong>A4 — Water bombing</strong></td><td class="num">0,0612</td><td class="num">0,0198</td><td class="num">0,0476</td><td class="num">0,0238</td><td class="num">0,0649</td><td class="num">0,0794</td></tr>
                 </tbody>
               </table>
             </div>
           </div>
         </article>
 
-        <!-- 7. LANGKAH 5: SKOR AKHIR & PERINGKAT -->
-        <article id="langkah-5" class="card">
+        <!-- 6. LANGKAH 4: S+ DAN S- -->
+        <article id="langkah-4" class="card">
           <div class="card-header">
-            <h2>7. Langkah 5 — Nilai Akhir &amp; Peringkat Rekomendasi</h2>
+            <h2>6. Langkah 4 — Jumlah Terbobot Manfaat (S<sub>+i</sub>) &amp; Biaya (S<sub>-i</sub>)</h2>
           </div>
           <div class="card-body">
-            <span class="docs-step-badge">Agregasi Terbobot</span>
-            <p>Nilai akhir tiap alternatif dihitung dengan menjumlahkan hasil kali bobot ternormalisasi (<em>w<sub>j</sub></em>) dengan nilai utilitas (<em>u<sub>ij</sub></em>):</p>
+            <span class="docs-step-badge">Pemisahan Atribut</span>
+            <p>Jumlahkan nilai <em>d&#770;<sub>ij</sub></em> pada kriteria Manfaat (C1, C5, C6) menjadi <em>S<sub>+i</sub></em> dan pada kriteria Biaya (C2, C3, C4) menjadi <em>S<sub>-i</sub></em>:</p>
             <div class="docs-formula">
-V_i = Σ (w_j × u_ij)<br><br>
-V(A2) = (0,286×100) + (0,048×100) + (0,190×50) + (0,095×0) + (0,143×0) + (0,238×50) = 54,76<br>
-V(A4) = (0,286×0) + (0,048×0) + (0,190×50) + (0,095×33,33) + (0,143×100) + (0,238×100) = 50,79<br>
-V(A3) = (0,286×0) + (0,048×66,67) + (0,190×0) + (0,095×100) + (0,143×0) + (0,238×50) = 24,60<br>
-V(A1) = (0,286×0) + (0,048×100) + (0,190×100) + (0,095×0) + (0,143×0) + (0,238×0) = 23,81
+S_+i = d̂_i(C1) + d̂_i(C5) + d̂_i(C6)     |     S_-i = d̂_i(C2) + d̂_i(C3) + d̂_i(C4)<br><br>
+A4: S_+4 = 0,0612 + 0,0649 + 0,0794 = 0,2055  |  S_-4 = 0,0198 + 0,0476 + 0,0238 = 0,0913<br>
+A2: S_+2 = 0,1020 + 0,0260 + 0,0595 = 0,1875  |  S_-2 = 0,0079 + 0,0476 + 0,0317 = 0,0873<br>
+A3: S_+3 = 0,0612 + 0,0260 + 0,0595 = 0,1467  |  S_-3 = 0,0119 + 0,0635 + 0,0079 = 0,0833<br>
+A1: S_+1 = 0,0612 + 0,0260 + 0,0397 = 0,1269  |  S_-1 = 0,0079 + 0,0317 + 0,0317 = 0,0714
+            </div>
+          </div>
+        </article>
+
+        <!-- 7. LANGKAH 5: Qi & Ui -->
+        <article id="langkah-5" class="card">
+          <div class="card-header">
+            <h2>7. Langkah 5 — Signifikansi Relatif (Q<sub>i</sub>), Utilitas (U<sub>i</sub>) &amp; Peringkat</h2>
+          </div>
+          <div class="card-body">
+            <span class="docs-step-badge">Prioritas &amp; Utilitas Kuantitatif</span>
+            <p>Hitung signifikansi relatif <em>Q<sub>i</sub></em> dan tingkat utilitas kuantitatif <em>U<sub>i</sub></em> (%) dengan <code>Σ S_-k = 0,3333</code> dan <code>Σ (1 / S_-k) = 48,4088</code>:</p>
+            <div class="docs-formula">
+Q_i = S_+i + [ Σ S_-k / (S_-i × Σ (1 / S_-k)) ]     |     U_i = (Q_i / Q_max) × 100%<br><br>
+Q(A4) = 0,2055 + [0,3333 / (0,0913 × 48,4088)] = 0,2810  →  U(A4) = 100,00%<br>
+Q(A2) = 0,1875 + [0,3333 / (0,0873 × 48,4088)] = 0,2664  →  U(A2) =  94,82%<br>
+Q(A3) = 0,1467 + [0,3333 / (0,0833 × 48,4088)] = 0,2293  →  U(A3) =  81,63%<br>
+Q(A1) = 0,1269 + [0,3333 / (0,0714 × 48,4088)] = 0,2233  →  U(A1) =  79,47%
             </div>
             <div class="table-wrap">
               <table class="table table-compact">
@@ -332,14 +313,17 @@ V(A1) = (0,286×0) + (0,048×100) + (0,190×100) + (0,095×0) + (0,143×0) + (0,
                     <th>Peringkat</th>
                     <th>Kode</th>
                     <th>Metode Pemadaman</th>
-                    <th class="num">Nilai Akhir</th>
+                    <th class="num">S<sub>+i</sub></th>
+                    <th class="num">S<sub>-i</sub></th>
+                    <th class="num">Q<sub>i</sub></th>
+                    <th class="num">Utilitas (U<sub>i</sub>)</th>
                   </tr>
                 </thead>
                 <tbody>
-                  <tr class="rank-1-row"><td><span class="badge badge-accent">Ke-1</span></td><td><span class="code-pill">A2</span></td><td><strong>Suntik gambut</strong></td><td class="num"><strong>54,76</strong></td></tr>
-                  <tr><td><span class="badge badge-neutral">Ke-2</span></td><td><span class="code-pill">A4</span></td><td>Water bombing</td><td class="num">50,79</td></tr>
-                  <tr><td><span class="badge badge-neutral">Ke-3</span></td><td><span class="code-pill">A3</span></td><td>Sekat bakar</td><td class="num">24,60</td></tr>
-                  <tr><td><span class="badge badge-neutral">Ke-4</span></td><td><span class="code-pill">A1</span></td><td>Pemadaman darat langsung</td><td class="num">23,81</td></tr>
+                  <tr class="rank-1-row"><td><span class="badge badge-accent">Ke-1</span></td><td><span class="code-pill">A4</span></td><td><strong>Water bombing</strong></td><td class="num">0,2055</td><td class="num">0,0913</td><td class="num">0,2810</td><td class="num"><strong>100,00%</strong></td></tr>
+                  <tr><td><span class="badge badge-neutral">Ke-2</span></td><td><span class="code-pill">A2</span></td><td>Suntik gambut</td><td class="num">0,1875</td><td class="num">0,0873</td><td class="num">0,2664</td><td class="num">94,82%</td></tr>
+                  <tr><td><span class="badge badge-neutral">Ke-3</span></td><td><span class="code-pill">A3</span></td><td>Sekat bakar</td><td class="num">0,1467</td><td class="num">0,0833</td><td class="num">0,2293</td><td class="num">81,63%</td></tr>
+                  <tr><td><span class="badge badge-neutral">Ke-4</span></td><td><span class="code-pill">A1</span></td><td>Pemadaman darat langsung</td><td class="num">0,1269</td><td class="num">0,0714</td><td class="num">0,2233</td><td class="num">79,47%</td></tr>
                 </tbody>
               </table>
             </div>

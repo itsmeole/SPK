@@ -1,14 +1,12 @@
-# Dokumen laporan, proposal, dan presentasi
-*.docx
-*.doc
-*.pptx
-*.ppt
-*.pdf
-*.xlsx
-*.xls
+# Abaikan dokumen Metopen / Proposal Skripsi
+*Proposal*
+*Metopen*
+*Skripsi*
+*_BACKUP*
 
-# File sementara Microsoft Office
+# File sementara Microsoft Office & Arsip
 ~$*
+*.zip
 
 # File sistem
 .DS_Store

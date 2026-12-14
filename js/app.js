@@ -1,7 +1,7 @@
 /**
  * Controller Aplikasi Web Native (Vanilla JS)
- * SPK Pemilihan Metode Pemadaman Kebakaran Hutan dan Lahan (Metode SMART)
- * Alur Publik-Utama: langsung membuka Perhitungan SMART; otentikasi pengelola melalui /login.
+ * SPK Pemilihan Metode Pemadaman Kebakaran Hutan dan Lahan (Metode COPRAS)
+ * Alur Publik-Utama: langsung membuka Perhitungan COPRAS; otentikasi pengelola melalui /login.
  */
 
 (() => {
@@ -9,8 +9,8 @@
 
   const PAGE_META = {
     perhitungan: {
-      crumb: 'Utama / Perhitungan SMART',
-      title: 'Perhitungan Metode SMART',
+      crumb: 'Utama / Perhitungan COPRAS',
+      title: 'Perhitungan Metode COPRAS',
       subtitle: 'Pilih kondisi lapangan untuk menentukan metode pemadaman terbaik'
     },
     dashboard: {
@@ -335,7 +335,7 @@
   }
 
   function runSmartCalculation() {
-    const evalResult = SMARTEngine.evaluate(db, currentCondition);
+    const evalResult = COPRASEngine.evaluate(db, currentCondition);
     const alertArea = $('smart-alert-area');
     const resultsArea = $('smart-results-area');
     const printBtn = $('btn-print-report');
@@ -396,8 +396,12 @@
         <table class="rec-meta-table">
           <tbody>
             <tr>
-              <th>Nilai Akhir SMART</th>
-              <td class="rec-score-highlight">${fmt(top.nilai_akhir, 2)} / 100,00</td>
+              <th>Utilitas COPRAS (U<sub>i</sub>)</th>
+              <td class="rec-score-highlight">${fmt(top.nilai_akhir, 2)}%</td>
+            </tr>
+            <tr>
+              <th>Signifikansi Relatif (Q<sub>i</sub>)</th>
+              <td><strong>${fmt(top.q_value, 4)}</strong></td>
             </tr>
             <tr>
               <th>Alternatif Layak Dinilai</th>
@@ -514,12 +518,8 @@
         </tbody>
         <tfoot>
           <tr>
-            <td>Nilai Terkecil (C<sub>min</sub>)</td>
-            ${kr.map(k => `<td class="num">${fmt(evalResult.minMax[k.id_kriteria].min, 2)}</td>`).join('')}
-          </tr>
-          <tr>
-            <td>Nilai Terbesar (C<sub>max</sub>)</td>
-            ${kr.map(k => `<td class="num">${fmt(evalResult.minMax[k.id_kriteria].max, 2)}</td>`).join('')}
+            <td>Jumlah Kolom (&Sigma;x<sub>ij</sub>)</td>
+            ${kr.map(k => `<td class="num">${fmt(evalResult.colSums[k.id_kriteria], 2)}</td>`).join('')}
           </tr>
         </tfoot>
       </table>
@@ -537,7 +537,7 @@
           ${evalResult.feasible.map(alt => `
             <tr>
               <td><span class="code-pill">${escapeHtml(alt.kode)}</span> ${escapeHtml(alt.nama)}</td>
-              ${kr.map(k => `<td class="num">${fmt(evalResult.utilityMatrix[alt.id_alternatif][k.id_kriteria], 2)}</td>`).join('')}
+              ${kr.map(k => `<td class="num">${fmt(evalResult.weightedMatrix[alt.id_alternatif][k.id_kriteria], 4)}</td>`).join('')}
             </tr>
           `).join('')}
         </tbody>
@@ -551,8 +551,10 @@
             <th style="width:92px;">Peringkat</th>
             <th style="width:66px;">Kode</th>
             <th>Metode Pemadaman</th>
-            ${kr.map(k => `<th class="num">W&middot;u (${escapeHtml(k.kode)})</th>`).join('')}
-            <th class="num" style="width:105px;">Nilai Akhir</th>
+            <th class="num">S<sub>+i</sub> (Manfaat)</th>
+            <th class="num">S<sub>-i</sub> (Biaya)</th>
+            <th class="num">Q<sub>i</sub></th>
+            <th class="num" style="width:110px;">Utilitas (U<sub>i</sub>)</th>
           </tr>
         </thead>
         <tbody>
@@ -561,8 +563,10 @@
               <td><span class="badge ${r.peringkat === 1 ? 'badge-accent' : 'badge-neutral'}">Ke-${r.peringkat}</span></td>
               <td><span class="code-pill">${escapeHtml(r.kode)}</span></td>
               <td><strong>${escapeHtml(r.nama)}</strong></td>
-              ${kr.map(k => `<td class="num">${fmt(r.contributions[k.id_kriteria], 2)}</td>`).join('')}
-              <td class="num"><strong>${fmt(r.nilai_akhir, 2)}</strong></td>
+              <td class="num">${fmt(r.s_plus, 4)}</td>
+              <td class="num">${fmt(r.s_minus, 4)}</td>
+              <td class="num">${fmt(r.q_value, 4)}</td>
+              <td class="num"><strong>${fmt(r.nilai_akhir, 2)}%</strong></td>
             </tr>
           `).join('')}
         </tbody>
@@ -637,7 +641,7 @@
       </div>
     `;
 
-    const preview = SMARTEngine.evaluate(db, DEFAULT_SCENARIO);
+    const preview = COPRASEngine.evaluate(db, DEFAULT_SCENARIO);
     const previewBox = $('dashboard-preview-ranking');
 
     if (preview.status === 'ok') {
@@ -670,7 +674,7 @@
       previewBox.innerHTML = `<div class="alert alert-warning">${escapeHtml(preview.message)}</div>`;
     }
 
-    const agg = SMARTEngine.aggregateExpertInputs(db, db.alternatif);
+    const agg = COPRASEngine.aggregateExpertInputs(db, db.alternatif);
     const totalW = db.kriteria.reduce((s, k) => s + (Number(agg.aggregatedWeights[k.id_kriteria]) || 0), 0);
 
     $('dashboard-criteria-table').innerHTML = `
@@ -1094,7 +1098,7 @@
         input.classList.remove('input-invalid');
         const idKriteria = Number(input.dataset.weightKriteria);
         const k = db.kriteria.find(x => x.id_kriteria === idKriteria);
-        const check = SMARTEngine.validateWeight(input.value.trim());
+        const check = COPRASEngine.validateWeight(input.value.trim());
         if (!check.valid) {
           input.classList.add('input-invalid');
           errors.push(`${k ? k.kode : idKriteria}: ${check.message}`);
@@ -1146,7 +1150,7 @@
         const idKriteria = Number(input.dataset.kriteriaId);
         const alt = db.alternatif.find(a => a.id_alternatif === idAlternatif);
         const k = db.kriteria.find(x => x.id_kriteria === idKriteria);
-        const check = SMARTEngine.validateScore(input.value.trim());
+        const check = COPRASEngine.validateScore(input.value.trim());
         if (!check.valid) {
           input.classList.add('input-invalid');
           errors.push(`${alt ? alt.kode : idAlternatif} / ${k ? k.kode : idKriteria}: ${check.message}`);
@@ -1305,7 +1309,7 @@
       </table>
     `;
 
-    const agg = SMARTEngine.aggregateExpertInputs(db, db.alternatif);
+    const agg = COPRASEngine.aggregateExpertInputs(db, db.alternatif);
     $('aggregated-preview-wrap').innerHTML = `
       <table class="table">
         <thead>

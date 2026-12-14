@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="description" content="Sistem Pendukung Keputusan Pemilihan Metode Pemadaman Kebakaran Hutan dan Lahan Menggunakan Metode SMART">
-  <title>Karhutla SMART — SPK Pemadaman</title>
+  <meta name="description" content="Sistem Pendukung Keputusan Pemilihan Metode Pemadaman Kebakaran Hutan dan Lahan Menggunakan Metode COPRAS">
+  <title>Karhutla COPRAS — SPK Pemadaman</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23071e14'/%3E%3Cpath d='M16 6L23 16H18.5L22 23H10L13.5 16H9L16 6Z' fill='%2384cc16'/%3E%3Crect x='14.5' y='23' width='3' height='4' fill='%2384cc16'/%3E%3C/svg%3E">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -32,7 +32,7 @@
         </div>
         <div class="brand-text">
           <strong>Karhutla SPK</strong>
-          <span>Metode SMART</span>
+          <span>Metode COPRAS</span>
         </div>
       </div>
 
@@ -40,7 +40,7 @@
         <div class="nav-group-label">Utama</div>
         <button type="button" class="nav-item active" data-page="perhitungan">
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="2" width="16" height="20" rx="2"/><line x1="8" y1="6" x2="16" y2="6"/><line x1="8" y1="11" x2="10" y2="11"/><line x1="14" y1="11" x2="16" y2="11"/><line x1="8" y1="15" x2="10" y2="15"/><line x1="14" y1="15" x2="16" y2="15"/></svg>
-          <span>Perhitungan SMART</span>
+          <span>Perhitungan COPRAS</span>
         </button>
         <button type="button" class="nav-item" data-page="dashboard">
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
@@ -113,8 +113,8 @@
             <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
           </button>
           <div>
-            <div class="breadcrumb" id="page-breadcrumb">Utama / Perhitungan SMART</div>
-            <h1 id="page-title" class="page-title">Perhitungan Metode SMART</h1>
+            <div class="breadcrumb" id="page-breadcrumb">Utama / Perhitungan COPRAS</div>
+            <h1 id="page-title" class="page-title">Perhitungan Metode COPRAS</h1>
             <p id="page-subtitle" class="page-subtitle">Pilih kondisi lapangan untuk menentukan metode pemadaman terbaik</p>
           </div>
         </div>
@@ -126,7 +126,7 @@
           <div class="print-header">
             <div class="print-inst">SISTEM PENDUKUNG KEPUTUSAN PENGENDALIAN KARHUTLA</div>
             <h2>LAPORAN REKOMENDASI METODE PEMADAMAN</h2>
-            <p>Metode Simple Multi-Attribute Rating Technique (SMART)</p>
+            <p>Metode Complex Proportional Assessment (COPRAS)</p>
             <p id="print-timestamp" class="print-meta"></p>
           </div>
 
@@ -150,7 +150,7 @@
                   <div class="expert-filter-inline" id="expert-summary-text"></div>
                   <div class="btn-group">
                     <button type="button" id="btn-print-report" class="btn btn-secondary hidden">Cetak</button>
-                    <button type="submit" class="btn btn-primary">Hitung SMART</button>
+                    <button type="submit" class="btn btn-primary">Hitung COPRAS</button>
                   </div>
                 </div>
               </form>
@@ -189,10 +189,10 @@
               </div>
             </article>
 
-            <!-- SMART Breakdown Tables -->
+            <!-- COPRAS Breakdown Tables -->
             <article class="card">
               <div class="card-header">
-                <h2>Rincian Perhitungan SMART</h2>
+                <h2>Rincian Perhitungan COPRAS</h2>
               </div>
               <div class="card-body">
                 <div class="subtable-block">
@@ -200,17 +200,17 @@
                   <div class="table-wrap" id="result-weights-table"></div>
                 </div>
                 <div class="subtable-block">
-                  <h3>Skor &amp; Peringkat Akhir</h3>
+                  <h3>Nilai S<sub>+i</sub>, S<sub>-i</sub>, Q<sub>i</sub>, Utilitas U<sub>i</sub> &amp; Peringkat Akhir</h3>
                   <div class="table-wrap" id="result-final-table"></div>
                 </div>
 
                 <div class="subtable-block">
-                  <h3>Matriks Nilai Alternatif</h3>
+                  <h3>Matriks Keputusan Awal (x<sub>ij</sub>) &amp; Jumlah Kolom</h3>
                   <div class="table-wrap" id="result-matrix-table"></div>
                 </div>
 
                 <div class="subtable-block">
-                  <h3>Matriks Utilitas <em>u<sub>ij</sub></em></h3>
+                  <h3>Matriks Ternormalisasi Terbobot (d&#770;<sub>ij</sub>)</h3>
                   <div class="table-wrap" id="result-utility-table"></div>
                 </div>
               </div>
@@ -229,7 +229,7 @@
 
             <!-- Formal Print Signature Footer -->
             <div class="print-only-block print-signature">
-              <p>Laporan ini dihasilkan secara otomatis oleh Sistem Pendukung Keputusan Pemilihan Metode Pemadaman Kebakaran Hutan dan Lahan menggunakan metode Simple Multi-Attribute Rating Technique (SMART).</p>
+              <p>Laporan ini dihasilkan secara otomatis oleh Sistem Pendukung Keputusan Pemilihan Metode Pemadaman Kebakaran Hutan dan Lahan menggunakan metode Complex Proportional Assessment (COPRAS).</p>
               <div class="print-sign-grid">
                 <div>
                   <span>Mengetahui,</span><br>
@@ -252,7 +252,7 @@
           <div class="two-col-layout">
             <article class="card">
               <div class="card-header">
-                <h2>Alur Metode SMART</h2>
+                <h2>Alur Metode COPRAS</h2>
                 <button type="button" class="btn btn-primary btn-sm" data-goto="perhitungan">Buka Kalkulator</button>
               </div>
               <div class="card-body">
@@ -267,23 +267,23 @@
                   <tbody>
                     <tr>
                       <td class="num"><strong>1</strong></td>
-                      <td><strong>Kondisi Lapangan</strong></td>
-                      <td>6 parameter: lahan, akses, air, helikopter, jarak pandang, awan.</td>
+                      <td><strong>Penyaringan</strong></td>
+                      <td>Alternatif yang tidak memenuhi syarat lapangan otomatis gugur.</td>
                     </tr>
                     <tr>
                       <td class="num"><strong>2</strong></td>
-                      <td><strong>Penyaringan</strong></td>
-                      <td>Metode yang tidak memenuhi syarat lapangan otomatis gugur.</td>
+                      <td><strong>Normalisasi &amp; Terbobot</strong></td>
+                      <td>Normalisasi matriks (x<sub>ij</sub> / &Sigma;x<sub>ij</sub>) lalu dikalikan bobot ternormalisasi (w<sub>j</sub>).</td>
                     </tr>
                     <tr>
                       <td class="num"><strong>3</strong></td>
-                      <td><strong>Normalisasi</strong></td>
-                      <td>Rata-rata bobot pakar (10–100) dinormalisasi menjadi total 1,000.</td>
+                      <td><strong>Jumlah S<sub>+i</sub> &amp; S<sub>-i</sub></strong></td>
+                      <td>Penjumlahan nilai terbobot kriteria Manfaat (S<sub>+i</sub>) dan Biaya (S<sub>-i</sub>).</td>
                     </tr>
                     <tr>
                       <td class="num"><strong>4</strong></td>
-                      <td><strong>Utilitas &amp; Skor</strong></td>
-                      <td>Konversi skala 1–5 ke utilitas 0–100 lalu dijumlahkan terbobot.</td>
+                      <td><strong>Prioritas Q<sub>i</sub> &amp; Utilitas U<sub>i</sub></strong></td>
+                      <td>Hitung signifikansi relatif Q<sub>i</sub> lalu konversi ke utilitas kuantitatif U<sub>i</sub> (%).</td>
                     </tr>
                   </tbody>
                 </table>
@@ -539,7 +539,7 @@
   </div>
 
   <script src="js/data.js"></script>
-  <script src="js/smart.js"></script>
+  <script src="js/copras.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>
