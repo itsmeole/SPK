@@ -47,7 +47,7 @@
 
   let db = DB.load();
   let currentUser = null; // null = akses publik (tanpa login)
-  let currentPage = 'perhitungan';
+  let currentPage = 'dashboard';
   let currentCondition = { ...DEFAULT_SCENARIO };
 
   /* ---------- Helpers ---------- */
@@ -262,8 +262,10 @@
 
     $('btn-preset-all-ok').addEventListener('click', () => {
       currentCondition = {
-        anggaran: '8',
-        ram_min: '8'
+        anggaran: '7',
+        ram_min: '8',
+        ssd_min: '256',
+        berat_max: '1.6'
       };
       renderConditionInputs();
       runSmartCalculation();
@@ -272,9 +274,16 @@
     $('btn-preset-none').addEventListener('click', () => {
       currentCondition = {
         anggaran: '10',
-        ram_min: '16'
+        ram_min: '16',
+        ssd_min: '512',
+        berat_max: '2.0'
       };
       renderConditionInputs();
+      runSmartCalculation();
+    });
+
+    $('condition-inputs').addEventListener('change', () => {
+      readConditionInputs();
       runSmartCalculation();
     });
 
@@ -383,6 +392,7 @@
         <span class="badge badge-accent">Peringkat 1</span>
       </div>
       <div class="rec-body">
+        ${top.gambar ? `<div class="rec-thumb-wrap"><img src="${escapeHtml(top.gambar)}" alt="${escapeHtml(top.nama)}" class="rec-thumb"></div>` : ''}
         <h2 class="rec-title">${escapeHtml(top.kode)} &mdash; ${escapeHtml(top.nama)}</h2>
         <p class="rec-desc">${escapeHtml(top.deskripsi)}</p>
         <table class="rec-meta-table">
@@ -612,9 +622,9 @@
 
     $('dashboard-kpis').innerHTML = `
       <div class="summary-cell">
-        <div class="summary-label">Alternatif Metode</div>
+        <div class="summary-label">Alternatif Laptop</div>
         <div class="summary-value">${db.alternatif.length}</div>
-        <div class="summary-sub">Metode pemadaman terdaftar</div>
+        <div class="summary-sub">Kandidat laptop terdaftar</div>
       </div>
       <div class="summary-cell">
         <div class="summary-label">Kriteria Penilaian</div>
@@ -624,7 +634,7 @@
       <div class="summary-cell">
         <div class="summary-label">Aturan Penyaringan</div>
         <div class="summary-value">${db.aturan.length}</div>
-        <div class="summary-sub">Syarat kondisi lapangan aktif</div>
+        <div class="summary-sub">Syarat kondisi wajib aktif</div>
       </div>
       <div class="summary-cell">
         <div class="summary-label">Pakar Penilai</div>
@@ -632,6 +642,22 @@
         <div class="summary-sub">Sumber bobot dan penilaian</div>
       </div>
     `;
+
+    const galleryBox = $('dashboard-laptop-gallery');
+    if (galleryBox) {
+      galleryBox.innerHTML = db.alternatif.map(alt => `
+        <div class="laptop-card">
+          <div class="laptop-thumb-box">
+            ${alt.gambar ? `<img src="${escapeHtml(alt.gambar)}" alt="${escapeHtml(alt.nama)}" loading="lazy">` : ''}
+          </div>
+          <div class="laptop-card-body">
+            <span class="code-pill">${escapeHtml(alt.kode)}</span>
+            <h3>${escapeHtml(alt.nama)}</h3>
+            <p>${escapeHtml(alt.deskripsi)}</p>
+          </div>
+        </div>
+      `).join('');
+    }
 
     const preview = COPRASEngine.evaluate(db, DEFAULT_SCENARIO);
     const previewBox = $('dashboard-preview-ranking');
@@ -642,8 +668,8 @@
           <thead>
             <tr>
               <th style="width:74px;">Peringkat</th>
-              <th>Metode Pemadaman</th>
-              <th class="num" style="width:92px;">Nilai Akhir</th>
+              <th>Alternatif Laptop</th>
+              <th class="num" style="width:92px;">Utilitas</th>
             </tr>
           </thead>
           <tbody>
@@ -1460,8 +1486,8 @@
     initPenilaianEvents();
     initPenggunaEvents();
 
-    // Langsung buka halaman Perhitungan SMART untuk pengguna publik maupun pengelola
-    navigateTo('perhitungan');
+    // Buka halaman Ringkasan / Informasi Umum terlebih dahulu sebelum ke Perhitungan COPRAS
+    navigateTo('dashboard');
   }
 
   document.addEventListener('DOMContentLoaded', init);

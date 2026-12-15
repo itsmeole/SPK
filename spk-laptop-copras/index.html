@@ -38,13 +38,13 @@
 
       <nav id="primary-nav-list" class="sidebar-nav">
         <div class="nav-group-label">Utama</div>
-        <button type="button" class="nav-item active" data-page="perhitungan">
+        <button type="button" class="nav-item active" data-page="dashboard">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+          <span>Ringkasan &amp; Info</span>
+        </button>
+        <button type="button" class="nav-item" data-page="perhitungan">
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="2" width="16" height="20" rx="2"/><line x1="8" y1="6" x2="16" y2="6"/><line x1="8" y1="11" x2="10" y2="11"/><line x1="14" y1="11" x2="16" y2="11"/><line x1="8" y1="15" x2="10" y2="15"/><line x1="14" y1="15" x2="16" y2="15"/></svg>
           <span>Perhitungan COPRAS</span>
-        </button>
-        <button type="button" class="nav-item" data-page="dashboard">
-          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
-          <span>Ringkasan</span>
         </button>
 
         <div class="nav-group-label">Data Master</div>
@@ -121,8 +121,8 @@
       </header>
 
       <main id="main-content" class="content-area">
-        <!-- PAGE: PERHITUNGAN SMART -->
-        <section id="page-perhitungan" class="page-section active">
+        <!-- PAGE: PERHITUNGAN COPRAS -->
+        <section id="page-perhitungan" class="page-section">
           <div class="print-header">
             <div class="print-inst">SISTEM PENDUKUNG KEPUTUSAN PEMILIHAN LAPTOP MAHASISWA</div>
             <h2>LAPORAN REKOMENDASI LAPTOP BERBASIS ANGGARAN &amp; SPESIFIKASI</h2>
@@ -138,7 +138,7 @@
               </div>
               <div class="preset-chips">
                 <button type="button" id="btn-preset-proposal" class="chip-btn">Semua (Maks 10 Jt)</button>
-                <button type="button" id="btn-preset-all-ok" class="chip-btn">Hemat (Maks 8 Jt)</button>
+                <button type="button" id="btn-preset-all-ok" class="chip-btn">Hemat (Maks 7 Jt)</button>
                 <button type="button" id="btn-preset-none" class="chip-btn">RAM Minimal 16 GB</button>
               </div>
             </div>
@@ -245,9 +245,22 @@
           </div>
         </section>
 
-        <!-- PAGE: RINGKASAN / DASHBOARD -->
-        <section id="page-dashboard" class="page-section">
+        <!-- PAGE: RINGKASAN / DASHBOARD (DEFAULT LANDING PAGE) -->
+        <section id="page-dashboard" class="page-section active">
           <div class="summary-strip" id="dashboard-kpis"></div>
+
+          <!-- Katalog Alternatif Laptop dengan Gambar -->
+          <article class="card">
+            <div class="card-header">
+              <div>
+                <h2>Katalog Alternatif Laptop Mahasiswa</h2>
+              </div>
+              <button type="button" class="btn btn-primary btn-sm" data-goto="perhitungan">Mulai Perhitungan COPRAS &rarr;</button>
+            </div>
+            <div class="card-body">
+              <div id="dashboard-laptop-gallery" class="laptop-gallery"></div>
+            </div>
+          </article>
 
           <div class="two-col-layout">
             <article class="card">
@@ -292,7 +305,7 @@
 
             <article class="card">
               <div class="card-header">
-                <h2>Simulasi Anggaran &le; Rp12 Juta</h2>
+                <h2>Simulasi Peringkat (Maks Rp10 Juta)</h2>
               </div>
               <div class="card-body" id="dashboard-preview-ranking"></div>
             </article>
