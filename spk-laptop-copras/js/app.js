@@ -1,62 +1,39 @@
-/**
- * Controller Aplikasi Web Native (Vanilla JS)
- * SPK Pemilihan Metode Pemadaman Kebakaran Hutan dan Lahan (Metode COPRAS)
- * Alur Publik-Utama: langsung membuka Perhitungan COPRAS; otentikasi pengelola melalui /login.
- */
+/* ==========================================================================
+   UI Controller — SPK Pemilihan Laptop Mahasiswa (Metode COPRAS)
+   Zero Auth · Dynamic Filtering · Direct Inline CRUD · Formal Print Ready
+   ========================================================================== */
 
-(() => {
-  const SESSION_KEY = 'spk_smart_session_user_id';
+(function () {
+  'use strict';
 
-  const PAGE_META = {
-    perhitungan: {
-      crumb: 'Utama / Perhitungan COPRAS',
-      title: 'Perhitungan Metode COPRAS',
-      subtitle: 'Tentukan anggaran dan kebutuhan spesifikasi untuk memilih laptop mahasiswa terbaik'
-    },
-    dashboard: {
-      crumb: 'Utama / Ringkasan',
-      title: 'Ringkasan Sistem',
-      subtitle: 'Ikhtisar kriteria, alternatif laptop, dan simulasi peringkat'
-    },
-    kriteria: {
-      crumb: 'Data Master / Kriteria',
-      title: 'Data Kriteria',
-      subtitle: 'Kriteria manfaat dan biaya penilaian laptop mahasiswa'
-    },
-    alternatif: {
-      crumb: 'Data Master / Alternatif',
-      title: 'Data Alternatif Laptop',
-      subtitle: 'Daftar kandidat laptop mahasiswa yang dievaluasi'
-    },
-    aturan: {
-      crumb: 'Data Master / Aturan Saring',
-      title: 'Aturan Penyaringan',
-      subtitle: 'Syarat kesesuaian anggaran dan spesifikasi per laptop'
-    },
-    penilaian: {
-      crumb: 'Pengelola / Bobot & Nilai',
-      title: 'Bobot & Penilaian Pakar',
-      subtitle: 'Bobot kriteria (10–100) dan nilai alternatif (1–5)'
-    },
-    pengguna: {
-      crumb: 'Pengelola / Pengguna',
-      title: 'Manajemen Pengguna',
-      subtitle: 'Akun Administrator, Pakar, dan Petugas'
-    }
+  var VALID_VIEWS = ['ringkasan', 'perhitungan', 'kriteria', 'alternatif'];
+
+  var state = {
+    db: window.SPKData.loadData(),
+    activeView: 'ringkasan',
+    filters: {},
+    activePreset: 'default',
+    // Kriteria CRUD state
+    kriteriaFormMode: null, // null | 'add' | 'edit'
+    editingKriteriaId: null,
+    deletingKriteriaId: null,
+    kriteriaError: '',
+    kriteriaSuccess: '',
+    // Alternatif CRUD state
+    alternatifFormMode: null, // null | 'add' | 'edit'
+    editingAlternatifId: null,
+    deletingAlternatifId: null,
+    alternatifError: '',
+    alternatifSuccess: '',
+    // Global reset confirm state
+    resetConfirmOpen: false,
+    globalNotice: ''
   };
 
-  let db = DB.load();
-  let currentUser = null; // null = akses publik (tanpa login)
-  let currentPage = 'dashboard';
-  let currentCondition = { ...DEFAULT_SCENARIO };
+  /* ---------- Formatters & Escaping ---------- */
 
-  /* ---------- Helpers ---------- */
-  function $(id) {
-    return document.getElementById(id);
-  }
-
-  function escapeHtml(str) {
-    return String(str ?? '')
+  function esc(str) {
+    return String(str === null || str === undefined ? '' : str)
       .replace(/&/g, '&amp;')
       .replace(/</g, '&lt;')
       .replace(/>/g, '&gt;')
@@ -64,1431 +41,1719 @@
       .replace(/'/g, '&#39;');
   }
 
-  function fmt(num, digits = 2) {
-    if (num === null || num === undefined || Number.isNaN(Number(num))) return '-';
-    return Number(num).toFixed(digits).replace('.', ',');
+  function fmtFixed(val, digits) {
+    var n = Number(val);
+    if (!Number.isFinite(n)) return '—';
+    var factor = Math.pow(10, digits);
+    var rounded = Math.round((n + (n >= 0 ? 1e-12 : -1e-12)) * factor) / factor;
+    return rounded.toFixed(digits).replace('.', ',');
   }
 
-  function roleLabel(role) {
-    if (role === 'admin') return 'Administrator';
-    if (role === 'pakar') return 'Pakar Penilai';
-    return 'Petugas Lapangan';
+  function fmtSpec(val) {
+    var n = Number(val);
+    if (!Number.isFinite(n)) return '—';
+    if (Math.abs(n - Math.round(n)) < 1e-9) return String(Math.round(n));
+    return String(Number(n.toFixed(4))).replace('.', ',');
   }
 
-  function showToast(message, type = 'success') {
-    const container = $('toast-container');
-    const el = document.createElement('div');
-    el.className = `toast toast-${type}`;
-    el.textContent = message;
-    container.appendChild(el);
-    setTimeout(() => {
-      el.remove();
-    }, 3200);
+  function fmtPercent(val) {
+    var n = Number(val);
+    if (!Number.isFinite(n)) return '—';
+    return fmtFixed(n, 2) + '%';
   }
 
-  function persist() {
-    DB.save(db);
-  }
-
-  /* ---------- Session & Role Access Control ---------- */
-  function initSession() {
-    // Dukungan rute hash #/login jika dibuka lewat file://
-    if (window.location.hash === '#/login') {
-      window.location.href = 'login/index.html';
-      return;
+  function formatDateID() {
+    try {
+      return new Intl.DateTimeFormat('id-ID', {
+        day: 'numeric',
+        month: 'long',
+        year: 'numeric'
+      }).format(new Date());
+    } catch (e) {
+      return new Date().toISOString().slice(0, 10);
     }
+  }
 
-    const savedId = sessionStorage.getItem(SESSION_KEY);
-    if (savedId) {
-      const restored = db.pengguna.find(u => String(u.id_pengguna) === String(savedId));
-      if (restored) {
-        currentUser = restored;
-      } else {
-        sessionStorage.removeItem(SESSION_KEY);
+  function hasActiveFilters() {
+    return Object.keys(state.filters).some(function (kId) {
+      var v = state.filters[kId];
+      return v !== '' && v !== null && v !== undefined && Number.isFinite(Number(v)) && Number(v) > 0;
+    });
+  }
+
+  function describeActiveFilters() {
+    var parts = [];
+    state.db.kriteria.forEach(function (k) {
+      var raw = state.filters[k.id];
+      if (raw !== '' && raw !== null && raw !== undefined && Number.isFinite(Number(raw)) && Number(raw) > 0) {
+        var op = k.atribut === 'biaya' ? '≤' : '≥';
+        parts.push(k.nama + ' ' + op + ' ' + fmtSpec(raw) + (k.satuan ? ' ' + k.satuan : ''));
+      }
+    });
+    return parts.length > 0 ? parts.join(' · ') : 'Semua alternatif (tanpa batas penyaringan)';
+  }
+
+  /* ---------- Navigation & Hash Routing ---------- */
+
+  function getViewFromHash() {
+    var raw = (window.location.hash || '').replace(/^#/, '').trim().toLowerCase();
+    if (VALID_VIEWS.indexOf(raw) !== -1) return raw;
+    return 'ringkasan';
+  }
+
+  function setView(viewName, updateHash) {
+    if (VALID_VIEWS.indexOf(viewName) === -1) viewName = 'ringkasan';
+    state.activeView = viewName;
+    state.kriteriaError = '';
+    state.kriteriaSuccess = '';
+    state.alternatifError = '';
+    state.alternatifSuccess = '';
+    state.deletingKriteriaId = null;
+    state.deletingAlternatifId = null;
+
+    if (updateHash !== false) {
+      if (window.location.hash !== '#' + viewName) {
+        try {
+          history.replaceState(null, '', '#' + viewName);
+        } catch (e) {
+          window.location.hash = viewName;
+        }
       }
     }
 
-    $('btn-logout').addEventListener('click', () => {
-      sessionStorage.removeItem(SESSION_KEY);
-      currentUser = null;
-      applySessionUI();
-      if (currentPage === 'pengguna' || currentPage === 'penilaian') {
-        navigateTo('perhitungan');
-      } else {
-        renderCurrentPage();
-      }
-      showToast('Sesi pengelola telah diakhiri.', 'success');
-    });
-
-    $('btn-reset-data').addEventListener('click', () => {
-      if (currentUser?.peran !== 'admin') return;
-      if (!confirm('Kembalikan seluruh data kriteria, alternatif, bobot, penilaian, aturan, dan akun ke konfigurasi bawaan?')) {
-        return;
-      }
-      db = DB.reset();
-      const refreshedUser = db.pengguna.find(u => u.id_pengguna === currentUser.id_pengguna) || db.pengguna[0];
-      currentUser = refreshedUser;
-      currentCondition = { ...DEFAULT_SCENARIO };
-      applySessionUI();
-      renderCurrentPage();
-      showToast('Data dikembalikan ke konfigurasi bawaan.', 'success');
-    });
-
-    applySessionUI();
+    updateSidebarActive();
+    closeMobileSidebar();
+    render();
+    window.scrollTo({ top: 0, behavior: 'auto' });
   }
 
-  function applySessionUI() {
-    const isLoggedIn = Boolean(currentUser);
-    const isAdmin = currentUser?.peran === 'admin';
-    const isStaff = currentUser?.peran === 'admin' || currentUser?.peran === 'pakar';
-
-    $('public-session-info').classList.toggle('hidden', isLoggedIn);
-    $('auth-session-box').classList.toggle('hidden', !isLoggedIn);
-
-    if (isLoggedIn) {
-      $('sidebar-user-name').textContent = currentUser.nama;
-      $('topbar-role-badge').textContent = `${roleLabel(currentUser.peran)} (${currentUser.username})`;
-    }
-
-    document.querySelectorAll('.admin-only').forEach(el => {
-      el.classList.toggle('hidden', !isAdmin);
-    });
-
-    document.querySelectorAll('.auth-staff-only').forEach(el => {
-      el.classList.toggle('hidden', !isStaff);
-    });
-
-    document.querySelectorAll('.pakar-edit-only').forEach(el => {
-      el.classList.toggle('hidden', !isStaff);
+  function updateSidebarActive() {
+    var buttons = document.querySelectorAll('#sidebarNav .nav-item[data-view]');
+    buttons.forEach(function (btn) {
+      var isAct = btn.getAttribute('data-view') === state.activeView;
+      btn.classList.toggle('active', isAct);
+      btn.setAttribute('aria-current', isAct ? 'page' : 'false');
     });
   }
 
-  /* ---------- Navigation ---------- */
-  function initNavigation() {
-    const sidebar = $('app-sidebar');
-    const backdrop = $('sidebar-backdrop');
-    const toggleBtn = $('btn-toggle-nav');
+  function closeMobileSidebar() {
+    var sb = document.getElementById('sidebar');
+    var bd = document.getElementById('sidebarBackdrop');
+    if (sb) sb.classList.remove('is-open');
+    if (bd) bd.classList.remove('is-open');
+  }
 
-    function closeDrawer() {
-      if (sidebar) sidebar.classList.remove('open');
-      if (backdrop) backdrop.classList.add('hidden');
-      if (toggleBtn) toggleBtn.setAttribute('aria-expanded', 'false');
-    }
+  function renderResetControl() {
+    var container = document.getElementById('resetContainer');
+    if (!container) return;
 
-    if (toggleBtn && sidebar) {
-      toggleBtn.addEventListener('click', () => {
-        const isOpen = sidebar.classList.toggle('open');
-        if (backdrop) backdrop.classList.toggle('hidden', !isOpen);
-        toggleBtn.setAttribute('aria-expanded', String(isOpen));
+    if (!state.resetConfirmOpen) {
+      container.innerHTML =
+        '<button type="button" class="nav-item" id="btnResetTrigger">' +
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">' +
+        '<polyline points="1 4 1 10 7 10"></polyline>' +
+        '<path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path>' +
+        '</svg>' +
+        '<span>Reset Default</span>' +
+        '</button>';
+
+      document.getElementById('btnResetTrigger').addEventListener('click', function () {
+        state.resetConfirmOpen = true;
+        renderResetControl();
       });
-    }
-
-    if (backdrop) {
-      backdrop.addEventListener('click', closeDrawer);
-    }
-
-    document.querySelectorAll('.nav-item').forEach(btn => {
-      btn.addEventListener('click', () => {
-        navigateTo(btn.dataset.page);
-        closeDrawer();
-      });
-    });
-
-    document.querySelectorAll('[data-goto]').forEach(btn => {
-      btn.addEventListener('click', () => navigateTo(btn.dataset.goto));
-    });
-  }
-
-  function navigateTo(page) {
-    if (page === 'pengguna' && currentUser?.peran !== 'admin') {
-      showToast('Halaman ini memerlukan otentikasi Administrator melalui /login.', 'error');
-      return;
-    }
-
-    if (page === 'penilaian' && currentUser?.peran !== 'admin' && currentUser?.peran !== 'pakar') {
-      showToast('Halaman ini memerlukan otentikasi Pakar atau Administrator melalui /login.', 'error');
-      return;
-    }
-
-    currentPage = page;
-    document.querySelectorAll('.nav-item').forEach(btn => {
-      btn.classList.toggle('active', btn.dataset.page === page);
-    });
-    document.querySelectorAll('.page-section').forEach(sec => {
-      sec.classList.toggle('active', sec.id === `page-${page}`);
-    });
-
-    const meta = PAGE_META[page] || { crumb: 'Beranda', title: page, subtitle: '' };
-    $('page-breadcrumb').textContent = meta.crumb;
-    $('page-title').textContent = meta.title;
-    $('page-subtitle').textContent = meta.subtitle;
-
-    renderCurrentPage();
-  }
-
-  function renderCurrentPage() {
-    switch (currentPage) {
-      case 'perhitungan':
-        renderPerhitunganPage();
-        break;
-      case 'dashboard':
-        renderDashboard();
-        break;
-      case 'kriteria':
-        renderKriteriaPage();
-        break;
-      case 'alternatif':
-        renderAlternatifPage();
-        break;
-      case 'aturan':
-        renderAturanPage();
-        break;
-      case 'penilaian':
-        renderPenilaianPage();
-        break;
-      case 'pengguna':
-        renderPenggunaPage();
-        break;
-    }
-  }
-
-  /* ---------- PAGE: PERHITUNGAN SMART ---------- */
-  function initPerhitunganEvents() {
-    $('btn-preset-proposal').addEventListener('click', () => {
-      currentCondition = { ...DEFAULT_SCENARIO };
-      renderConditionInputs();
-      runSmartCalculation();
-    });
-
-    $('btn-preset-all-ok').addEventListener('click', () => {
-      currentCondition = {
-        anggaran: '7',
-        ram_min: '8',
-        ssd_min: '256',
-        berat_max: '1.6'
-      };
-      renderConditionInputs();
-      runSmartCalculation();
-    });
-
-    $('btn-preset-none').addEventListener('click', () => {
-      currentCondition = {
-        anggaran: '10',
-        ram_min: '16',
-        ssd_min: '512',
-        berat_max: '2.0'
-      };
-      renderConditionInputs();
-      runSmartCalculation();
-    });
-
-    $('condition-inputs').addEventListener('change', () => {
-      readConditionInputs();
-      runSmartCalculation();
-    });
-
-    $('condition-form').addEventListener('submit', e => {
-      e.preventDefault();
-      readConditionInputs();
-      runSmartCalculation();
-    });
-
-    $('btn-print-report').addEventListener('click', () => {
-      const now = new Date();
-      const userText = currentUser
-        ? `${currentUser.nama} (${roleLabel(currentUser.peran)})`
-        : 'Pengguna Publik';
-      $('print-timestamp').textContent = `Tanggal Cetak: ${now.toLocaleString('id-ID')} | Pencetak: ${userText}`;
-      window.print();
-    });
-  }
-
-  function renderPerhitunganPage() {
-    renderConditionInputs();
-    const pakarList = db.pengguna.filter(u => u.peran === 'pakar');
-    $('expert-summary-text').innerHTML = `<span class="helper-note">Basis perhitungan: agregasi rata-rata dari <strong>${pakarList.length} pakar penilai</strong>.</span>`;
-    runSmartCalculation();
-  }
-
-  function renderConditionInputs() {
-    const container = $('condition-inputs');
-    container.innerHTML = CONDITION_DEFINITIONS.map(def => `
-      <div class="form-group">
-        <label for="cond-${def.key}">${escapeHtml(def.label)}</label>
-        <select id="cond-${def.key}" name="${def.key}">
-          ${def.options.map(opt => `
-            <option value="${opt.value}" ${currentCondition[def.key] === opt.value ? 'selected' : ''}>
-              ${escapeHtml(opt.label)}
-            </option>
-          `).join('')}
-        </select>
-      </div>
-    `).join('');
-  }
-
-  function readConditionInputs() {
-    const next = {};
-    for (const def of CONDITION_DEFINITIONS) {
-      const el = $(`cond-${def.key}`);
-      next[def.key] = el ? el.value : DEFAULT_SCENARIO[def.key];
-    }
-    currentCondition = next;
-  }
-
-  function runSmartCalculation() {
-    const evalResult = COPRASEngine.evaluate(db, currentCondition);
-    const alertArea = $('smart-alert-area');
-    const resultsArea = $('smart-results-area');
-    const printBtn = $('btn-print-report');
-
-    if (evalResult.status === 'incomplete') {
-      resultsArea.classList.add('hidden');
-      printBtn.classList.add('hidden');
-      const detailsHtml = evalResult.details && evalResult.details.length
-        ? `<ul>${evalResult.details.map(d => `<li>${escapeHtml(d)}</li>`).join('')}</ul>`
-        : '';
-      alertArea.innerHTML = `
-        <div class="alert alert-warning" role="alert">
-          <strong>Peringatan: Data Penilaian Belum Lengkap</strong>
-          ${escapeHtml(evalResult.message)}
-          ${detailsHtml}
-        </div>
-      `;
-      return;
-    }
-
-    if (evalResult.status === 'no_feasible') {
-      resultsArea.classList.add('hidden');
-      printBtn.classList.add('hidden');
-      alertArea.innerHTML = `
-        <div class="alert alert-danger" role="alert">
-          <strong>Pemberitahuan: Tidak Ada Alternatif Metode yang Layak</strong>
-          ${escapeHtml(evalResult.message)}
-          <ul>
-            ${evalResult.excluded.map(alt => {
-              const reasons = alt.failedRules
-                .map(fr => `${getConditionLabel(fr.kondisi)} harus "${getConditionOptionLabel(fr.kondisi, fr.expected)}"`)
-                .join('; ');
-              return `<li><strong>${escapeHtml(alt.kode)} (${escapeHtml(alt.nama)})</strong>: ${escapeHtml(reasons)}</li>`;
-            }).join('')}
-          </ul>
-        </div>
-      `;
-      return;
-    }
-
-    alertArea.innerHTML = '';
-    resultsArea.classList.remove('hidden');
-    printBtn.classList.remove('hidden');
-
-    $('print-condition-summary').innerHTML = CONDITION_DEFINITIONS.map(def => `
-      <div><strong>${escapeHtml(def.label)}:</strong> ${escapeHtml(getConditionOptionLabel(def.key, currentCondition[def.key]))}</div>
-    `).join('');
-
-    const top = evalResult.results[0];
-    $('recommendation-hero').innerHTML = `
-      <div class="rec-header-band">
-        <span class="rec-eyebrow">Rekomendasi Utama</span>
-        <span class="badge badge-accent">Peringkat 1</span>
-      </div>
-      <div class="rec-body">
-        ${top.gambar ? `<div class="rec-thumb-wrap"><img src="${escapeHtml(top.gambar)}" alt="${escapeHtml(top.nama)}" class="rec-thumb"></div>` : ''}
-        <h2 class="rec-title">${escapeHtml(top.kode)} &mdash; ${escapeHtml(top.nama)}</h2>
-        <p class="rec-desc">${escapeHtml(top.deskripsi)}</p>
-        <table class="rec-meta-table">
-          <tbody>
-            <tr>
-              <th>Utilitas COPRAS (U<sub>i</sub>)</th>
-              <td class="rec-score-highlight">${fmt(top.nilai_akhir, 2)}%</td>
-            </tr>
-            <tr>
-              <th>Signifikansi Relatif (Q<sub>i</sub>)</th>
-              <td><strong>${fmt(top.q_value, 4)}</strong></td>
-            </tr>
-            <tr>
-              <th>Alternatif Layak Dinilai</th>
-              <td>${evalResult.feasible.length} metode</td>
-            </tr>
-            <tr>
-              <th>Alternatif Gugur Penyaringan</th>
-              <td>${evalResult.excluded.length} metode</td>
-            </tr>
-            <tr>
-              <th>Stabilitas Uji Sensitivitas (±10%)</th>
-              <td>${evalResult.sensitivity.stableCount} dari ${evalResult.sensitivity.totalScenarios} skenario tetap ${escapeHtml(top.kode)}</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-    `;
-
-    $('ranking-bars').innerHTML = evalResult.results.map(r => `
-      <div class="bar-row">
-        <div class="bar-row-head">
-          <span class="bar-row-title">Peringkat ${r.peringkat}: <span class="code-pill">${escapeHtml(r.kode)}</span> ${escapeHtml(r.nama)}</span>
-          <span class="bar-row-score">${fmt(r.nilai_akhir, 2)}</span>
-        </div>
-        <div class="bar-track">
-          <div class="bar-fill ${r.peringkat === 1 ? 'top' : ''}" style="width: ${Math.max(3, Math.min(100, r.nilai_akhir))}%"></div>
-        </div>
-      </div>
-    `).join('');
-
-    const allScreening = [
-      ...evalResult.feasible.map(a => ({ ...a, ok: true })),
-      ...evalResult.excluded.map(a => ({ ...a, ok: false }))
-    ].sort((a, b) => a.kode.localeCompare(b.kode));
-
-    $('screening-result-grid').innerHTML = `
-      <table class="table">
-        <thead>
-          <tr>
-            <th style="width:70px;">Kode</th>
-            <th style="width:220px;">Metode Pemadaman</th>
-            <th style="width:105px;">Status</th>
-            <th>Keterangan Syarat Kelayakan</th>
-          </tr>
-        </thead>
-        <tbody>
-          ${allScreening.map(alt => {
-            const reasonText = alt.ok
-              ? (alt.rules.length
-                  ? `Memenuhi seluruh (${alt.rules.length}) syarat kondisi lapangan yang ditetapkan.`
-                  : 'Tidak memiliki syarat pembatas khusus.')
-              : `Syarat tidak terpenuhi: ${alt.failedRules.map(fr => `${getConditionLabel(fr.kondisi)} wajib "${getConditionOptionLabel(fr.kondisi, fr.expected)}"`).join('; ')}.`;
-            return `
-              <tr>
-                <td><span class="code-pill">${escapeHtml(alt.kode)}</span></td>
-                <td><strong>${escapeHtml(alt.nama)}</strong></td>
-                <td><span class="badge ${alt.ok ? 'badge-success' : 'badge-danger'}">${alt.ok ? 'Layak' : 'Gugur'}</span></td>
-                <td>${escapeHtml(reasonText)}</td>
-              </tr>
-            `;
-          }).join('')}
-        </tbody>
-      </table>
-    `;
-
-    $('result-weights-table').innerHTML = `
-      <table class="table">
-        <thead>
-          <tr>
-            <th style="width:70px;">Kode</th>
-            <th>Kriteria</th>
-            <th style="width:105px;">Atribut</th>
-            <th class="num" style="width:130px;">Bobot Awal (w<sub>j</sub>)</th>
-            <th class="num" style="width:155px;">Bobot Ternormalisasi (W<sub>j</sub>)</th>
-          </tr>
-        </thead>
-        <tbody>
-          ${evalResult.normalizedWeights.map(k => `
-            <tr>
-              <td><span class="code-pill">${escapeHtml(k.kode)}</span></td>
-              <td>${escapeHtml(k.nama)}</td>
-              <td><span class="badge ${k.atribut === 'manfaat' ? 'badge-benefit' : 'badge-cost'}">${k.atribut === 'manfaat' ? 'Manfaat' : 'Biaya'}</span></td>
-              <td class="num">${fmt(k.bobot_awal, 2)}</td>
-              <td class="num">${fmt(k.bobot_normal, 3)}</td>
-            </tr>
-          `).join('')}
-        </tbody>
-        <tfoot>
-          <tr>
-            <td colspan="3">Jumlah</td>
-            <td class="num">${fmt(evalResult.totalRawWeight, 2)}</td>
-            <td class="num">1,000</td>
-          </tr>
-        </tfoot>
-      </table>
-    `;
-
-    const kr = evalResult.normalizedWeights;
-    $('result-matrix-table').innerHTML = `
-      <table class="table">
-        <thead>
-          <tr>
-            <th>Alternatif Layak</th>
-            ${kr.map(k => `<th class="num">${escapeHtml(k.kode)}<br><span class="text-muted">${k.atribut === 'manfaat' ? 'Manfaat' : 'Biaya'}</span></th>`).join('')}
-          </tr>
-        </thead>
-        <tbody>
-          ${evalResult.feasible.map(alt => `
-            <tr>
-              <td><span class="code-pill">${escapeHtml(alt.kode)}</span> ${escapeHtml(alt.nama)}</td>
-              ${kr.map(k => `<td class="num">${fmt(evalResult.aggregation.aggregatedMatrix[alt.id_alternatif][k.id_kriteria], 2)}</td>`).join('')}
-            </tr>
-          `).join('')}
-        </tbody>
-        <tfoot>
-          <tr>
-            <td>Jumlah Kolom (&Sigma;x<sub>ij</sub>)</td>
-            ${kr.map(k => `<td class="num">${fmt(evalResult.colSums[k.id_kriteria], 2)}</td>`).join('')}
-          </tr>
-        </tfoot>
-      </table>
-    `;
-
-    $('result-utility-table').innerHTML = `
-      <table class="table">
-        <thead>
-          <tr>
-            <th>Alternatif Layak</th>
-            ${kr.map(k => `<th class="num">${escapeHtml(k.kode)}</th>`).join('')}
-          </tr>
-        </thead>
-        <tbody>
-          ${evalResult.feasible.map(alt => `
-            <tr>
-              <td><span class="code-pill">${escapeHtml(alt.kode)}</span> ${escapeHtml(alt.nama)}</td>
-              ${kr.map(k => `<td class="num">${fmt(evalResult.weightedMatrix[alt.id_alternatif][k.id_kriteria], 4)}</td>`).join('')}
-            </tr>
-          `).join('')}
-        </tbody>
-      </table>
-    `;
-
-    $('result-final-table').innerHTML = `
-      <table class="table">
-        <thead>
-          <tr>
-            <th style="width:92px;">Peringkat</th>
-            <th style="width:66px;">Kode</th>
-            <th>Metode Pemadaman</th>
-            <th class="num">S<sub>+i</sub> (Manfaat)</th>
-            <th class="num">S<sub>-i</sub> (Biaya)</th>
-            <th class="num">Q<sub>i</sub></th>
-            <th class="num" style="width:110px;">Utilitas (U<sub>i</sub>)</th>
-          </tr>
-        </thead>
-        <tbody>
-          ${evalResult.results.map(r => `
-            <tr class="${r.peringkat === 1 ? 'rank-1-row' : ''}">
-              <td><span class="badge ${r.peringkat === 1 ? 'badge-accent' : 'badge-neutral'}">Ke-${r.peringkat}</span></td>
-              <td><span class="code-pill">${escapeHtml(r.kode)}</span></td>
-              <td><strong>${escapeHtml(r.nama)}</strong></td>
-              <td class="num">${fmt(r.s_plus, 4)}</td>
-              <td class="num">${fmt(r.s_minus, 4)}</td>
-              <td class="num">${fmt(r.q_value, 4)}</td>
-              <td class="num"><strong>${fmt(r.nilai_akhir, 2)}%</strong></td>
-            </tr>
-          `).join('')}
-        </tbody>
-      </table>
-    `;
-
-    const sens = evalResult.sensitivity;
-    $('sensitivity-badge').innerHTML = sens.isStable
-      ? `<span class="badge badge-success">Stabil (${sens.stableCount}/${sens.totalScenarios} tetap ${escapeHtml(sens.baselineTopCode)})</span>`
-      : `<span class="badge badge-warning">Sensitif (${sens.stableCount}/${sens.totalScenarios} tetap ${escapeHtml(sens.baselineTopCode)})</span>`;
-
-    $('result-sensitivity-table').innerHTML = `
-      <table class="table">
-        <thead>
-          <tr>
-            <th>Kriteria Diuji</th>
-            <th style="width:90px;">Perubahan</th>
-            <th class="num">Bobot Awal</th>
-            <th class="num">Bobot Baru</th>
-            <th>Peringkat 1 Hasil Uji</th>
-            <th class="num">Skor Akhir</th>
-            <th style="width:105px;">Status</th>
-          </tr>
-        </thead>
-        <tbody>
-          ${sens.scenarios.map(sc => `
-            <tr>
-              <td><span class="code-pill">${escapeHtml(sc.kriteriaKode)}</span> ${escapeHtml(sc.kriteriaNama)}</td>
-              <td><span class="badge ${sc.delta > 0 ? 'badge-benefit' : 'badge-cost'}">${sc.perubahanLabel}</span></td>
-              <td class="num">${fmt(sc.bobotAwal, 2)}</td>
-              <td class="num">${fmt(sc.bobotBaru, 2)}</td>
-              <td><strong>${escapeHtml(sc.peringkat1Kode)}</strong> &mdash; ${escapeHtml(sc.peringkat1Nama)}</td>
-              <td class="num">${fmt(sc.peringkat1Skor, 2)}</td>
-              <td>
-                <span class="badge ${sc.berubah ? 'badge-warning' : 'badge-success'}">
-                  ${sc.berubah ? 'Berubah' : 'Tetap'}
-                </span>
-              </td>
-            </tr>
-          `).join('')}
-        </tbody>
-      </table>
-    `;
-  }
-
-  /* ---------- PAGE: RINGKASAN / DASHBOARD ---------- */
-  function renderDashboard() {
-    const pakarCount = db.pengguna.filter(u => u.peran === 'pakar').length;
-    const benefitCount = db.kriteria.filter(k => k.atribut === 'manfaat').length;
-    const costCount = db.kriteria.filter(k => k.atribut === 'biaya').length;
-
-    $('dashboard-kpis').innerHTML = `
-      <div class="summary-cell">
-        <div class="summary-label">Alternatif Laptop</div>
-        <div class="summary-value">${db.alternatif.length}</div>
-        <div class="summary-sub">Kandidat laptop terdaftar</div>
-      </div>
-      <div class="summary-cell">
-        <div class="summary-label">Kriteria Penilaian</div>
-        <div class="summary-value">${db.kriteria.length}</div>
-        <div class="summary-sub">${benefitCount} Manfaat, ${costCount} Biaya</div>
-      </div>
-      <div class="summary-cell">
-        <div class="summary-label">Aturan Penyaringan</div>
-        <div class="summary-value">${db.aturan.length}</div>
-        <div class="summary-sub">Syarat kondisi wajib aktif</div>
-      </div>
-      <div class="summary-cell">
-        <div class="summary-label">Pakar Penilai</div>
-        <div class="summary-value">${pakarCount}</div>
-        <div class="summary-sub">Sumber bobot dan penilaian</div>
-      </div>
-    `;
-
-    const galleryBox = $('dashboard-laptop-gallery');
-    if (galleryBox) {
-      galleryBox.innerHTML = db.alternatif.map(alt => `
-        <div class="laptop-card">
-          <div class="laptop-thumb-box">
-            ${alt.gambar ? `<img src="${escapeHtml(alt.gambar)}" alt="${escapeHtml(alt.nama)}" loading="lazy">` : ''}
-          </div>
-          <div class="laptop-card-body">
-            <span class="code-pill">${escapeHtml(alt.kode)}</span>
-            <h3>${escapeHtml(alt.nama)}</h3>
-            <p>${escapeHtml(alt.deskripsi)}</p>
-          </div>
-        </div>
-      `).join('');
-    }
-
-    const preview = COPRASEngine.evaluate(db, DEFAULT_SCENARIO);
-    const previewBox = $('dashboard-preview-ranking');
-
-    if (preview.status === 'ok') {
-      previewBox.innerHTML = `
-        <table class="table table-compact">
-          <thead>
-            <tr>
-              <th style="width:74px;">Peringkat</th>
-              <th>Alternatif Laptop</th>
-              <th class="num" style="width:92px;">Utilitas</th>
-            </tr>
-          </thead>
-          <tbody>
-            ${preview.results.map(r => `
-              <tr class="${r.peringkat === 1 ? 'rank-1-row' : ''}">
-                <td><span class="badge ${r.peringkat === 1 ? 'badge-accent' : 'badge-neutral'}">Ke-${r.peringkat}</span></td>
-                <td><span class="code-pill">${escapeHtml(r.kode)}</span> <strong>${escapeHtml(r.nama)}</strong></td>
-                <td class="num"><strong>${fmt(r.nilai_akhir, 2)}</strong></td>
-              </tr>
-            `).join('')}
-          </tbody>
-        </table>
-        ${preview.excluded.length ? `
-          <p class="helper-note" style="margin-top: 10px; margin-bottom: 0;">
-            Alternatif tidak lolos penyaringan: <strong>${preview.excluded.map(e => `${escapeHtml(e.kode)} (${escapeHtml(e.nama)})`).join(', ')}</strong>.
-          </p>
-        ` : ''}
-      `;
     } else {
-      previewBox.innerHTML = `<div class="alert alert-warning">${escapeHtml(preview.message)}</div>`;
+      container.innerHTML =
+        '<div class="reset-confirm-box">' +
+        '<p>Kembalikan kriteria dan alternatif ke data awal?</p>' +
+        '<div class="reset-confirm-actions">' +
+        '<button type="button" class="btn btn-xs btn-danger-soft" id="btnResetConfirm">Ya, Reset</button>' +
+        '<button type="button" class="btn btn-xs" id="btnResetCancel">Batal</button>' +
+        '</div>' +
+        '</div>';
+
+      document.getElementById('btnResetConfirm').addEventListener('click', function () {
+        state.db = window.SPKData.resetData();
+        state.filters = {};
+        state.activePreset = 'default';
+        state.kriteriaFormMode = null;
+        state.alternatifFormMode = null;
+        state.resetConfirmOpen = false;
+        state.globalNotice = 'Data berhasil dikembalikan ke dataset awal SPK COPRAS Pemilihan Laptop.';
+        renderResetControl();
+        render();
+      });
+
+      document.getElementById('btnResetCancel').addEventListener('click', function () {
+        state.resetConfirmOpen = false;
+        renderResetControl();
+      });
     }
-
-    const agg = COPRASEngine.aggregateExpertInputs(db, db.alternatif);
-    const totalW = db.kriteria.reduce((s, k) => s + (Number(agg.aggregatedWeights[k.id_kriteria]) || 0), 0);
-
-    $('dashboard-criteria-table').innerHTML = `
-      <table class="table">
-        <thead>
-          <tr>
-            <th style="width:72px;">Kode</th>
-            <th>Kriteria</th>
-            <th style="width:110px;">Atribut</th>
-            <th class="num" style="width:130px;">Bobot Rata-Rata</th>
-            <th class="num" style="width:145px;">Bobot Normal (W<sub>j</sub>)</th>
-          </tr>
-        </thead>
-        <tbody>
-          ${db.kriteria.map(k => {
-            const w = agg.aggregatedWeights[k.id_kriteria];
-            const wn = w !== null && totalW > 0 ? w / totalW : null;
-            return `
-              <tr>
-                <td><span class="code-pill">${escapeHtml(k.kode)}</span></td>
-                <td><strong>${escapeHtml(k.nama)}</strong></td>
-                <td><span class="badge ${k.atribut === 'manfaat' ? 'badge-benefit' : 'badge-cost'}">${k.atribut === 'manfaat' ? 'Manfaat' : 'Biaya'}</span></td>
-                <td class="num">${w !== null ? fmt(w, 2) : '<span class="badge badge-danger">Kosong</span>'}</td>
-                <td class="num">${wn !== null ? fmt(wn, 3) : '-'}</td>
-              </tr>
-            `;
-          }).join('')}
-        </tbody>
-        <tfoot>
-          <tr>
-            <td colspan="3">Jumlah</td>
-            <td class="num">${fmt(totalW, 2)}</td>
-            <td class="num">${totalW > 0 ? '1,000' : '-'}</td>
-          </tr>
-        </tfoot>
-      </table>
-    `;
   }
 
-  /* ---------- PAGE: DATA KRITERIA ---------- */
-  function initKriteriaEvents() {
-    $('btn-add-kriteria').addEventListener('click', () => openKriteriaForm());
-    $('btn-cancel-kriteria').addEventListener('click', () => $('kriteria-form-panel').classList.add('hidden'));
+  /* ---------- VIEW 1: RINGKASAN ---------- */
 
-    $('kriteria-form').addEventListener('submit', e => {
-      e.preventDefault();
-      if (currentUser?.peran !== 'admin') return;
-      const id = $('kriteria-id').value;
-      const kode = $('kriteria-kode').value.trim().toUpperCase();
-      const nama = $('kriteria-nama').value.trim();
-      const atribut = $('kriteria-atribut').value;
-      const keterangan = $('kriteria-keterangan').value.trim();
-      const errBox = $('kriteria-form-error');
+  function renderRingkasan() {
+    var db = state.db;
+    var bobotInfo = window.COPRAS.normalizeWeights(db.kriteria);
+    var defaultRes = window.COPRAS.calculateCOPRAS(db.kriteria, db.alternatif, {});
 
-      if (!kode || !nama) {
-        errBox.textContent = 'Kode dan nama kriteria wajib diisi.';
-        errBox.classList.remove('hidden');
-        return;
-      }
+    var benefitCount = db.kriteria.filter(function (k) {
+      return k.atribut === 'manfaat';
+    }).length;
+    var costCount = db.kriteria.length - benefitCount;
 
-      const duplicate = db.kriteria.find(
-        k => k.kode.toLowerCase() === kode.toLowerCase() && String(k.id_kriteria) !== String(id)
-      );
-      if (duplicate) {
-        errBox.textContent = `Kode kriteria "${kode}" sudah digunakan.`;
-        errBox.classList.remove('hidden');
-        return;
-      }
+    var topAlt = defaultRes.hasResult && defaultRes.terbaik ? defaultRes.terbaik : null;
 
-      errBox.classList.add('hidden');
+    var html = '';
 
-      if (id) {
-        const target = db.kriteria.find(k => String(k.id_kriteria) === String(id));
-        if (target) {
-          target.kode = kode;
-          target.nama = nama;
-          target.atribut = atribut;
-          target.keterangan = keterangan;
+    if (state.globalNotice) {
+      html +=
+        '<div class="notice notice-success">' +
+        '<span>' + esc(state.globalNotice) + '</span>' +
+        '<button type="button" class="btn btn-xs btn-ghost" id="dismissGlobalNotice">Tutup</button>' +
+        '</div>';
+    }
+
+    html +=
+      '<div class="page-header">' +
+      '<div>' +
+      '<h1 class="page-title">Pemilihan Laptop Mahasiswa</h1>' +
+      '<p class="page-subtitle">Sistem Pendukung Keputusan Multi-Kriteria — Metode COPRAS</p>' +
+      '</div>' +
+      '<div class="page-actions">' +
+      '<button type="button" class="btn btn-primary" data-go-view="perhitungan">Mulai Perhitungan COPRAS &rarr;</button>' +
+      '</div>' +
+      '</div>';
+
+    // 4-KPI Row
+    html +=
+      '<div class="kpi-grid">' +
+      '<div class="kpi-card">' +
+      '<div class="kpi-label">Jumlah Kriteria</div>' +
+      '<div class="kpi-value">' + db.kriteria.length + '</div>' +
+      '<div class="kpi-meta">' + benefitCount + ' Manfaat &middot; ' + costCount + ' Biaya</div>' +
+      '</div>' +
+      '<div class="kpi-card">' +
+      '<div class="kpi-label">Alternatif Laptop</div>' +
+      '<div class="kpi-value">' + db.alternatif.length + '</div>' +
+      '<div class="kpi-meta">' + defaultRes.penyaringan.layak.length + ' kandidat siap dievaluasi</div>' +
+      '</div>' +
+      '<div class="kpi-card">' +
+      '<div class="kpi-label">Total Bobot</div>' +
+      '<div class="kpi-value">' + fmtSpec(bobotInfo.totalBobot) + '</div>' +
+      '<div class="kpi-meta">Normalisasi ' + fmtFixed(bobotInfo.totalNormal, 3) + '</div>' +
+      '</div>' +
+      '<div class="kpi-card">' +
+      '<div class="kpi-label">Rekomendasi Default</div>' +
+      '<div class="kpi-value">' + (topAlt ? esc(topAlt.kode) : '—') + '</div>' +
+      '<div class="kpi-meta">' +
+      (topAlt ? 'U = ' + fmtPercent(topAlt.u) + ' &middot; ' + esc(topAlt.nama) : 'Belum tersedia') +
+      '</div>' +
+      '</div>' +
+      '</div>';
+
+    // Criteria Summary Card
+    html +=
+      '<section class="card">' +
+      '<div class="card-header">' +
+      '<div class="card-title-group">' +
+      '<h2 class="card-title">Kriteria &amp; Bobot Penilaian</h2>' +
+      '<p class="card-desc">Referensi bobot awal dan bobot ternormalisasi (w<sub>j</sub>) untuk kalkulasi COPRAS</p>' +
+      '</div>' +
+      '<button type="button" class="btn btn-link" data-go-view="kriteria">Kelola Kriteria &rarr;</button>' +
+      '</div>' +
+      '<div class="card-body flush">' +
+      '<div class="table-wrap">' +
+      '<table class="data-table">' +
+      '<thead><tr>' +
+      '<th>Kode</th>' +
+      '<th>Nama Kriteria</th>' +
+      '<th>Satuan</th>' +
+      '<th>Atribut</th>' +
+      '<th class="num">Bobot Awal</th>' +
+      '<th class="num">Bobot Normal</th>' +
+      '<th>Keterangan Syarat</th>' +
+      '</tr></thead>' +
+      '<tbody>';
+
+    bobotInfo.items.forEach(function (w, idx) {
+      var k = db.kriteria[idx];
+      var badgeCls = k.atribut === 'manfaat' ? 'badge-benefit' : 'badge-cost';
+      var attrLabel = k.atribut === 'manfaat' ? 'Manfaat' : 'Biaya';
+      html +=
+        '<tr>' +
+        '<td><span class="code-chip">' + esc(k.kode) + '</span></td>' +
+        '<td class="cell-primary">' + esc(k.nama) + '</td>' +
+        '<td class="cell-muted">' + esc(k.satuan || '—') + '</td>' +
+        '<td><span class="badge ' + badgeCls + '">' + attrLabel + '</span></td>' +
+        '<td class="num">' + fmtSpec(w.bobotAwal) + '</td>' +
+        '<td class="num mono-num">' + fmtFixed(w.bobotNormal, 3) + '</td>' +
+        '<td class="cell-muted">' + esc(k.syarat_info || '—') + '</td>' +
+        '</tr>';
+    });
+
+    html +=
+      '<tr class="row-summary">' +
+      '<td colspan="4">Total</td>' +
+      '<td class="num">' + fmtSpec(bobotInfo.totalBobot) + '</td>' +
+      '<td class="num mono-num">' + fmtFixed(bobotInfo.totalNormal, 3) + '</td>' +
+      '<td></td>' +
+      '</tr>' +
+      '</tbody></table></div></div></section>';
+
+    // Alternatives & Spec Matrix Card
+    html +=
+      '<section class="card">' +
+      '<div class="card-header">' +
+      '<div class="card-title-group">' +
+      '<h2 class="card-title">Alternatif Laptop &amp; Matriks Spesifikasi</h2>' +
+      '<p class="card-desc">Nilai spesifikasi aktual masing-masing kandidat laptop mahasiswa</p>' +
+      '</div>' +
+      '<button type="button" class="btn btn-link" data-go-view="alternatif">Kelola Alternatif &rarr;</button>' +
+      '</div>' +
+      '<div class="card-body flush">' +
+      '<div class="table-wrap">' +
+      '<table class="data-table">' +
+      '<thead><tr>' +
+      '<th>Kode</th>' +
+      '<th>Model Laptop</th>';
+
+    db.kriteria.forEach(function (k) {
+      html +=
+        '<th class="num">' +
+        esc(k.kode) + ' ' + esc(k.nama) +
+        (k.satuan ? '<span class="th-sub">' + esc(k.satuan) + '</span>' : '') +
+        '</th>';
+    });
+
+    html += '</tr></thead><tbody>';
+
+    db.alternatif.forEach(function (alt) {
+      html +=
+        '<tr>' +
+        '<td><span class="code-chip">' + esc(alt.kode) + '</span></td>' +
+        '<td class="cell-primary">' + esc(alt.nama) + '</td>';
+
+      db.kriteria.forEach(function (k) {
+        var val = alt.nilai ? alt.nilai[k.id] : undefined;
+        html += '<td class="num mono-num">' + fmtSpec(val) + '</td>';
+      });
+
+      html += '</tr>';
+    });
+
+    html += '</tbody></table></div></div></section>';
+
+    return html;
+  }
+
+  /* ---------- VIEW 2: PERHITUNGAN COPRAS ---------- */
+
+  function renderPerhitunganShell() {
+    var html = '';
+
+    // Formal Print-Only Kop Header
+    html +=
+      '<div class="print-only">' +
+      '<div class="print-kop">' +
+      '<p class="print-kop-inst">Sistem Pendukung Keputusan Multi-Kriteria</p>' +
+      '<p class="print-kop-title">Laporan Hasil Perhitungan Metode COPRAS — Pemilihan Laptop Mahasiswa</p>' +
+      '<p class="print-kop-sub">Complex Proportional Assessment (Normalisasi Bobot, Matriks 6 Langkah, dan Uji Sensitivitas &plusmn;10%)</p>' +
+      '</div>' +
+      '<table class="print-meta-table">' +
+      '<tr>' +
+      '<td style="width:18%">Tanggal Cetak</td><td style="width:32%">: ' + esc(formatDateID()) + '</td>' +
+      '<td style="width:18%">Jumlah Kriteria</td><td style="width:32%">: ' + state.db.kriteria.length + ' kriteria</td>' +
+      '</tr>' +
+      '<tr>' +
+      '<td>Batas Penyaringan</td><td colspan="3" id="printFilterSummary">: ' + esc(describeActiveFilters()) + '</td>' +
+      '</tr>' +
+      '</table>' +
+      '</div>';
+
+    // Screen Header
+    html +=
+      '<div class="page-header no-print">' +
+      '<div>' +
+      '<h1 class="page-title">Perhitungan COPRAS</h1>' +
+      '<p class="page-subtitle">Penyaringan kelayakan dinamis, kalkulasi 6 langkah transparan, dan analisis sensitivitas</p>' +
+      '</div>' +
+      '<div class="page-actions">' +
+      '<button type="button" class="btn" id="btnPrintReport">' +
+      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' +
+      '<polyline points="6 9 6 2 18 2 18 9"></polyline>' +
+      '<path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path>' +
+      '<rect x="6" y="14" width="12" height="8"></rect>' +
+      '</svg>' +
+      '<span>Cetak Laporan</span>' +
+      '</button>' +
+      '</div>' +
+      '</div>';
+
+    // Dynamic Filter Bar Card (kept separate from results mount so typing preserves focus)
+    html += '<section class="card filter-card no-print" id="filterBarMount"></section>';
+
+    // Results Mount (updated live on any filter change)
+    html += '<div id="coprasResultsMount"></div>';
+
+    // Print-Only Formal Signature Footer
+    html +=
+      '<div class="print-only print-signature">' +
+      '<div class="print-signature-box">' +
+      '<div>Dicetak pada ' + esc(formatDateID()) + '</div>' +
+      '<div>Penyusun / Pengambil Keputusan,</div>' +
+      '<div class="print-signature-space"></div>' +
+      '<div class="print-signature-line">( ____________________________ )</div>' +
+      '</div>' +
+      '</div>';
+
+    return html;
+  }
+
+  function renderFilterBar() {
+    var mount = document.getElementById('filterBarMount');
+    if (!mount) return;
+
+    var clearVisible = hasActiveFilters();
+    var html =
+      '<div class="card-body">' +
+      '<div class="filter-header-row">' +
+      '<div class="preset-group">' +
+      '<button type="button" class="preset-btn ' + (state.activePreset === 'default' ? 'active' : '') + '" data-preset="default">Semua</button>' +
+      '<button type="button" class="preset-btn ' + (state.activePreset === 'hemat' ? 'active' : '') + '" data-preset="hemat">Hemat &le; 7 Jt</button>' +
+      '<button type="button" class="preset-btn ' + (state.activePreset === 'ram16' ? 'active' : '') + '" data-preset="ram16">RAM &ge; 16 GB</button>' +
+      '</div>' +
+      '<div id="filterActionMount">' +
+      (clearVisible
+        ? '<button type="button" class="btn btn-xs btn-ghost" id="btnClearFilters">Bersihkan Filter</button>'
+        : '<span class="cell-muted">Kosongkan kolom untuk tanpa batas</span>') +
+      '</div>' +
+      '</div>' +
+      '<div class="filter-grid">';
+
+    state.db.kriteria.forEach(function (k) {
+      var isCost = k.atribut === 'biaya';
+      var dirLabel = isCost ? 'Maksimal' : 'Minimal';
+      var opText = isCost ? '&le; maks' : '&ge; min';
+      var unitTxt = k.satuan ? ' (' + esc(k.satuan) + ')' : '';
+      var curVal = state.filters[k.id] !== undefined && state.filters[k.id] !== null ? state.filters[k.id] : '';
+
+      html +=
+        '<div class="filter-field">' +
+        '<label class="filter-label" for="flt_' + esc(k.id) + '">' +
+        '<span>' + esc(k.nama) + ' ' + dirLabel + unitTxt + '</span>' +
+        '<span class="filter-op">' + opText + '</span>' +
+        '</label>' +
+        '<input type="number" step="any" min="0" class="input" id="flt_' + esc(k.id) + '" data-filter-id="' + esc(k.id) + '" placeholder="Semua" value="' + esc(curVal) + '" />' +
+        '</div>';
+    });
+
+    html += '</div></div>';
+    mount.innerHTML = html;
+
+    // Bind presets
+    mount.querySelectorAll('.preset-btn').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var preset = btn.getAttribute('data-preset');
+        applyFilterPreset(preset);
+      });
+    });
+
+    var clearBtn = document.getElementById('btnClearFilters');
+    if (clearBtn) {
+      clearBtn.addEventListener('click', function () {
+        applyFilterPreset('default');
+      });
+    }
+
+    function refreshFilterActionControl() {
+      var actMount = document.getElementById('filterActionMount');
+      if (!actMount) return;
+      var hasVal = Object.keys(state.filters).some(function (k) {
+        var v = state.filters[k];
+        return v !== '' && v !== null && v !== undefined;
+      });
+      if (hasVal) {
+        actMount.innerHTML = '<button type="button" class="btn btn-xs btn-ghost" id="btnClearFilters">Bersihkan Filter</button>';
+        var cb = document.getElementById('btnClearFilters');
+        if (cb) {
+          cb.addEventListener('click', function () {
+            applyFilterPreset('default');
+          });
         }
-        showToast(`Kriteria ${kode} berhasil diperbarui.`);
       } else {
-        db.kriteria.push({
-          id_kriteria: DB.nextId(db.kriteria, 'id_kriteria'),
-          kode,
-          nama,
-          atribut,
-          keterangan
-        });
-        showToast(`Kriteria ${kode} ditambahkan. Lengkapi bobot dan nilainya pada menu Bobot & Penilaian.`);
+        actMount.innerHTML = '<span class="cell-muted">Kosongkan kolom untuk tanpa batas</span>';
       }
+    }
 
-      persist();
-      $('kriteria-form-panel').classList.add('hidden');
-      renderKriteriaPage();
+    // Bind live numeric inputs
+    mount.querySelectorAll('input[data-filter-id]').forEach(function (inp) {
+      inp.addEventListener('input', function () {
+        var kId = inp.getAttribute('data-filter-id');
+        state.filters[kId] = inp.value;
+        state.activePreset = detectPresetFromFilters();
+        updatePresetButtonStates();
+        refreshFilterActionControl();
+        renderCoprasResults();
+      });
     });
   }
 
-  function openKriteriaForm(item = null) {
-    $('kriteria-form-error').classList.add('hidden');
-    $('kriteria-form-title').textContent = item ? `Ubah Kriteria (${item.kode})` : 'Tambah Kriteria Baru';
-    $('kriteria-id').value = item ? item.id_kriteria : '';
-    $('kriteria-kode').value = item ? item.kode : `C${db.kriteria.length + 1}`;
-    $('kriteria-nama').value = item ? item.nama : '';
-    $('kriteria-atribut').value = item ? item.atribut : 'manfaat';
-    $('kriteria-keterangan').value = item ? (item.keterangan || '') : '';
-    $('kriteria-form-panel').classList.remove('hidden');
-    $('kriteria-kode').focus();
+  function detectPresetFromFilters() {
+    var activeKeys = Object.keys(state.filters).filter(function (k) {
+      var v = state.filters[k];
+      return v !== '' && v !== null && v !== undefined;
+    });
+    if (activeKeys.length === 0) return 'default';
+    if (activeKeys.length === 1 && activeKeys[0] === 'C1' && Number(state.filters.C1) === 7) return 'hemat';
+    if (activeKeys.length === 1 && activeKeys[0] === 'C2' && Number(state.filters.C2) === 16) return 'ram16';
+    return 'custom';
   }
 
-  function renderKriteriaPage() {
-    const isAdmin = currentUser?.peran === 'admin';
-    if (!isAdmin) $('kriteria-form-panel').classList.add('hidden');
+  function updatePresetButtonStates() {
+    var mount = document.getElementById('filterBarMount');
+    if (!mount) return;
+    mount.querySelectorAll('.preset-btn').forEach(function (btn) {
+      btn.classList.toggle('active', btn.getAttribute('data-preset') === state.activePreset);
+    });
+  }
 
-    $('kriteria-table-wrap').innerHTML = `
-      <table class="table">
-        <thead>
-          <tr>
-            <th style="width:72px;">Kode</th>
-            <th>Nama Kriteria</th>
-            <th style="width:105px;">Atribut</th>
-            <th>Keterangan</th>
-            ${isAdmin ? '<th style="width:140px;">Aksi</th>' : ''}
-          </tr>
-        </thead>
-        <tbody>
-          ${db.kriteria.map(k => `
-            <tr>
-              <td><span class="code-pill">${escapeHtml(k.kode)}</span></td>
-              <td><strong>${escapeHtml(k.nama)}</strong></td>
-              <td><span class="badge ${k.atribut === 'manfaat' ? 'badge-benefit' : 'badge-cost'}">${k.atribut === 'manfaat' ? 'Manfaat' : 'Biaya'}</span></td>
-              <td>${escapeHtml(k.keterangan || '-')}</td>
-              ${isAdmin ? `
-                <td>
-                  <div class="btn-group">
-                    <button type="button" class="btn btn-secondary btn-sm" data-edit-kriteria="${k.id_kriteria}">Ubah</button>
-                    <button type="button" class="btn btn-danger-outline btn-sm" data-del-kriteria="${k.id_kriteria}">Hapus</button>
-                  </div>
-                </td>
-              ` : ''}
-            </tr>
-          `).join('')}
-        </tbody>
-      </table>
-    `;
+  function applyFilterPreset(preset) {
+    state.filters = {};
+    state.activePreset = preset;
 
-    if (isAdmin) {
-      document.querySelectorAll('[data-edit-kriteria]').forEach(btn => {
-        btn.addEventListener('click', () => {
-          const item = db.kriteria.find(k => String(k.id_kriteria) === btn.dataset.editKriteria);
-          if (item) openKriteriaForm(item);
+    if (preset === 'hemat') {
+      var hargaCrit =
+        state.db.kriteria.find(function (k) { return k.id === 'C1'; }) ||
+        state.db.kriteria.find(function (k) { return k.atribut === 'biaya'; });
+      if (hargaCrit) state.filters[hargaCrit.id] = '7';
+    } else if (preset === 'ram16') {
+      var ramCrit =
+        state.db.kriteria.find(function (k) { return k.id === 'C2'; }) ||
+        state.db.kriteria.find(function (k) { return k.atribut === 'manfaat'; });
+      if (ramCrit) state.filters[ramCrit.id] = '16';
+    }
+
+    renderFilterBar();
+    renderCoprasResults();
+  }
+
+  function renderCoprasResults() {
+    var mount = document.getElementById('coprasResultsMount');
+    if (!mount) return;
+
+    var printFlt = document.getElementById('printFilterSummary');
+    if (printFlt) {
+      printFlt.textContent = ': ' + describeActiveFilters();
+    }
+
+    var db = state.db;
+    var res = window.COPRAS.calculateCOPRAS(db.kriteria, db.alternatif, state.filters);
+    var sens = res.hasResult
+      ? window.COPRAS.runSensitivityAnalysis(db.kriteria, db.alternatif, state.filters, 0.1)
+      : { hasResult: false, scenarios: [], stableCount: 0, totalScenarios: 0 };
+
+    var html = '';
+
+    // If no feasible alternatives or calculation error
+    if (!res.hasResult) {
+      html +=
+        '<div class="card">' +
+        '<div class="empty-state">' +
+        '<h3>Perhitungan Tidak Dapat Dilanjutkan</h3>' +
+        '<p>' + esc(res.error) + '</p>' +
+        '<button type="button" class="btn btn-primary btn-sm" id="btnResetFiltersEmpty">Tampilkan Semua Alternatif</button>' +
+        '</div>' +
+        '</div>';
+
+      // Still render Feasibility table so user sees WHY each alternative failed
+      html += renderFeasibilityTable(res);
+      mount.innerHTML = html;
+
+      var resetEmptyBtn = document.getElementById('btnResetFiltersEmpty');
+      if (resetEmptyBtn) {
+        resetEmptyBtn.addEventListener('click', function () {
+          applyFilterPreset('default');
         });
-      });
+      }
+      return;
+    }
 
-      document.querySelectorAll('[data-del-kriteria]').forEach(btn => {
-        btn.addEventListener('click', () => {
-          const id = Number(btn.dataset.delKriteria);
-          const item = db.kriteria.find(k => k.id_kriteria === id);
-          if (!item) return;
-          if (!confirm(`Hapus kriteria ${item.kode} (${item.nama}) beserta data bobot dan penilaiannya?`)) return;
-          db.kriteria = db.kriteria.filter(k => k.id_kriteria !== id);
-          db.bobot = db.bobot.filter(b => b.id_kriteria !== id);
-          db.penilaian = db.penilaian.filter(p => p.id_kriteria !== id);
-          persist();
-          renderKriteriaPage();
-          showToast(`Kriteria ${item.kode} dihapus.`);
-        });
+    // 1. Recommendation & Horizontal Utility Bar Chart Split
+    var top = res.terbaik;
+    var topAltFull = db.alternatif.find(function (a) { return a.id === top.id; });
+
+    html += '<div class="result-overview-grid">';
+
+    // Winner Card
+    html +=
+      '<div class="winner-card">' +
+      '<div>' +
+      '<div class="winner-eyebrow">' +
+      '<span class="badge badge-accent">Rekomendasi Utama &middot; Peringkat 1</span>' +
+      '<span class="code-chip">' + esc(top.kode) + '</span>' +
+      '</div>' +
+      '<h2 class="winner-name">' + esc(top.nama) + '</h2>' +
+      '<div class="winner-specs">';
+
+    if (topAltFull) {
+      db.kriteria.forEach(function (k) {
+        html +=
+          '<span class="spec-pill">' +
+          esc(k.nama) + ': <strong>' + fmtSpec(topAltFull.nilai[k.id]) +
+          (k.satuan ? ' ' + esc(k.satuan) : '') + '</strong></span>';
       });
     }
+
+    html +=
+      '</div></div>' +
+      '<div class="winner-metrics">' +
+      '<div>' +
+      '<div class="metric-box-label">Signifikansi (Q<sub>i</sub>)</div>' +
+      '<div class="metric-box-val">' + fmtFixed(top.q, 4) + '</div>' +
+      '</div>' +
+      '<div>' +
+      '<div class="metric-box-label">Utilitas (U<sub>i</sub>)</div>' +
+      '<div class="metric-box-val accent">' + fmtPercent(top.u) + '</div>' +
+      '</div>' +
+      '<div>' +
+      '<div class="metric-box-label">Uji Sensitivitas &plusmn;10%</div>' +
+      '<div class="metric-box-val">' + sens.stableCount + '/' + sens.totalScenarios + ' stabil</div>' +
+      '</div>' +
+      '</div>' +
+      '</div>';
+
+    // Horizontal Bar Chart Card
+    html +=
+      '<div class="card chart-card">' +
+      '<div class="card-header">' +
+      '<div class="card-title-group">' +
+      '<h3 class="card-title">Perbandingan Skor Utilitas (U<sub>i</sub>)</h3>' +
+      '<p class="card-desc">' + res.penyaringan.layak.length + ' dari ' + db.alternatif.length + ' alternatif layak dievaluasi</p>' +
+      '</div>' +
+      '</div>' +
+      '<div class="card-body">' +
+      '<div class="bar-list">';
+
+    res.ranking.forEach(function (r) {
+      var widthPct = Math.max(2, Math.min(100, r.u));
+      html +=
+        '<div class="bar-item">' +
+        '<div class="bar-meta">' +
+        '<span class="bar-label">#' + r.peringkat + ' ' + esc(r.kode) + ' &middot; ' + esc(r.nama) + '</span>' +
+        '<span class="bar-score"><strong>' + fmtPercent(r.u) + '</strong> (Q = ' + fmtFixed(r.q, 4) + ')</span>' +
+        '</div>' +
+        '<div class="bar-track">' +
+        '<div class="bar-fill ' + (r.peringkat === 1 ? 'is-top' : '') + '" style="width:' + widthPct.toFixed(2) + '%"></div>' +
+        '</div>' +
+        '</div>';
+    });
+
+    html += '</div></div></div>';
+    html += '</div>'; // end result-overview-grid
+
+    // 1b. Kesimpulan General Rekomendasi (Teks Template Dinamis)
+    var runnerUp = res.ranking.length > 1 ? res.ranking[1] : null;
+    var runnerUpClause = runnerUp
+      ? ', diikuti oleh <strong>' + esc(runnerUp.kode) + ' : ' + esc(runnerUp.nama) + '</strong> (' + fmtPercent(runnerUp.u) + ')'
+      : '';
+    var stabilityClause = sens.stableCount === sens.totalScenarios
+      ? 'stabil pada seluruh <strong>' + sens.stableCount + '/' + sens.totalScenarios + '</strong> skenario'
+      : 'stabil pada <strong>' + sens.stableCount + '/' + sens.totalScenarios + '</strong> skenario';
+    var conclusionText =
+      'Berdasarkan penyaringan terhadap <strong>' + db.alternatif.length + '</strong> alternatif ' +
+      '(<strong>' + res.penyaringan.layak.length + ' layak</strong>, <strong>' + res.penyaringan.gugur.length + ' gugur</strong>) ' +
+      'serta perhitungan metode COPRAS pada <strong>' + db.kriteria.length + '</strong> kriteria aktif, ' +
+      'alternatif terbaik yang direkomendasikan adalah <strong>' + esc(top.kode) + ' : ' + esc(top.nama) + '</strong> ' +
+      'dengan nilai signifikansi relatif <strong>Q<sub>i</sub> = ' + fmtFixed(top.q, 4) + '</strong> dan utilitas kuantitatif ' +
+      '<strong>U<sub>i</sub> = ' + fmtPercent(top.u) + '</strong>' + runnerUpClause + '. ' +
+      'Uji sensitivitas bobot &plusmn;10% menunjukkan peringkat pertama ' + stabilityClause + ', ' +
+      'sehingga <strong>' + esc(top.nama) + '</strong> layak dijadikan pilihan utama sesuai kesesuaian anggaran dan spesifikasi yang ditetapkan.';
+
+    html +=
+      '<section class="card conclusion-card">' +
+      '<div class="card-header">' +
+      '<div class="card-title-group">' +
+      '<h3 class="card-title">Kesimpulan Rekomendasi</h3>' +
+      '</div>' +
+      '</div>' +
+      '<div class="card-body">' +
+      '<p class="conclusion-text">' + conclusionText + '</p>' +
+      '</div>' +
+      '</section>';
+
+    // 2. Tabel Penyaringan Kelayakan
+    html += renderFeasibilityTable(res);
+
+    // 3. Normalisasi Bobot Kriteria
+    html +=
+      '<section class="card">' +
+      '<div class="card-header">' +
+      '<div class="card-title-group">' +
+      '<h3 class="card-title">Normalisasi Bobot Kriteria (w<sub>j</sub>)</h3>' +
+      '<p class="card-desc">w<sub>j</sub> = bobot<sub>j</sub> / &Sigma;bobot sehingga total bobot ternormalisasi sama dengan 1,000</p>' +
+      '</div>' +
+      '</div>' +
+      '<div class="card-body flush"><div class="table-wrap">' +
+      '<table class="data-table"><thead><tr>' +
+      '<th>Kode</th><th>Kriteria</th><th>Atribut</th><th class="num">Bobot Awal</th><th class="num">Bobot Normal (w<sub>j</sub>)</th>' +
+      '</tr></thead><tbody>';
+
+    res.bobotInfo.items.forEach(function (w) {
+      var badgeCls = w.atribut === 'manfaat' ? 'badge-benefit' : 'badge-cost';
+      var attrLabel = w.atribut === 'manfaat' ? 'Manfaat' : 'Biaya';
+      html +=
+        '<tr>' +
+        '<td><span class="code-chip">' + esc(w.kode) + '</span></td>' +
+        '<td class="cell-primary">' + esc(w.nama) + (w.satuan ? ' <span class="cell-muted">(' + esc(w.satuan) + ')</span>' : '') + '</td>' +
+        '<td><span class="badge ' + badgeCls + '">' + attrLabel + '</span></td>' +
+        '<td class="num">' + fmtSpec(w.bobotAwal) + '</td>' +
+        '<td class="num mono-num">' + fmtFixed(w.bobotNormal, 3) + '</td>' +
+        '</tr>';
+    });
+
+    html +=
+      '<tr class="row-summary">' +
+      '<td colspan="3">Total</td>' +
+      '<td class="num">' + fmtSpec(res.bobotInfo.totalBobot) + '</td>' +
+      '<td class="num mono-num">' + fmtFixed(res.bobotInfo.totalNormal, 3) + '</td>' +
+      '</tr></tbody></table></div></div></section>';
+
+    // 4. Langkah 1: Matriks Keputusan (x_ij)
+    html += renderMatrixCard(
+      'Langkah 1 — Matriks Keputusan (x<sub>ij</sub>)',
+      'Nilai spesifikasi aktual untuk alternatif layak beserta jumlah kolom (&Sigma;x<sub>ij</sub>)',
+      res.kriteria,
+      res.decisionRows,
+      function (val) { return fmtSpec(val); },
+      res.colSums
+    );
+
+    // 5. Langkah 2: Matriks Normalisasi (r_ij)
+    html += renderMatrixCard(
+      'Langkah 2 — Matriks Normalisasi (r<sub>ij</sub> = x<sub>ij</sub> / &Sigma;x<sub>ij</sub>)',
+      'Normalisasi proporsional linier; kriteria biaya tidak dibalik pada tahap normalisasi COPRAS',
+      res.kriteria,
+      res.normalizedRows,
+      function (val) { return fmtFixed(val, 4); },
+      null
+    );
+
+    // 6. Langkah 3: Matriks Normalisasi Terbobot (d_ij)
+    html += renderMatrixCard(
+      'Langkah 3 — Matriks Normalisasi Terbobot (d<sub>ij</sub> = r<sub>ij</sub> &times; w<sub>j</sub>)',
+      'Perkalian elemen matriks normalisasi dengan bobot ternormalisasi masing-masing kriteria',
+      res.kriteria,
+      res.weightedRows,
+      function (val) { return fmtFixed(val, 4); },
+      null
+    );
+
+    // 7. Langkah 4 & 5: S+i, S-i, S-min/S-i, Qi
+    html +=
+      '<section class="card">' +
+      '<div class="card-header">' +
+      '<div class="card-title-group">' +
+      '<h3 class="card-title">Langkah 4 &amp; 5 — Nilai S<sub>+i</sub>, S<sub>&minus;i</sub>, dan Signifikansi Relatif (Q<sub>i</sub>)</h3>' +
+      '<p class="card-desc">Q<sub>i</sub> = S<sub>+i</sub> + (S<sub>&minus;min</sub> &times; &Sigma;S<sub>&minus;</sub>) / (S<sub>&minus;i</sub> &times; &Sigma;(S<sub>&minus;min</sub> / S<sub>&minus;i</sub>))</p>' +
+      '</div>' +
+      '</div>' +
+      '<div class="card-body flush"><div class="table-wrap">' +
+      '<table class="data-table"><thead><tr>' +
+      '<th>Kode</th>' +
+      '<th>Alternatif</th>' +
+      '<th class="num">S<sub>+i</sub> (Manfaat)</th>' +
+      '<th class="num">S<sub>&minus;i</sub> (Biaya)</th>' +
+      '<th class="num">S<sub>&minus;min</sub> / S<sub>&minus;i</sub></th>' +
+      '<th class="num">Q<sub>i</sub></th>' +
+      '</tr></thead><tbody>';
+
+    res.sRows.forEach(function (r) {
+      var isWinner = top && r.id === top.id;
+      html +=
+        '<tr class="' + (isWinner ? 'row-winner' : '') + '">' +
+        '<td><span class="code-chip">' + esc(r.kode) + '</span></td>' +
+        '<td class="cell-primary">' + esc(r.nama) + '</td>' +
+        '<td class="num mono-num">' + fmtFixed(r.sPlus, 4) + '</td>' +
+        '<td class="num mono-num">' + fmtFixed(r.sMinus, 4) + '</td>' +
+        '<td class="num mono-num">' + (res.hasCost ? fmtFixed(r.ratio, 4) : '—') + '</td>' +
+        '<td class="num mono-num"><strong>' + fmtFixed(r.q, 4) + '</strong></td>' +
+        '</tr>';
+    });
+
+    html +=
+      '<tr class="row-summary">' +
+      '<td colspan="2">Total</td>' +
+      '<td class="num mono-num">' + fmtFixed(res.summary.sumSPlus, 4) + '</td>' +
+      '<td class="num mono-num">' + fmtFixed(res.summary.sumSMinus, 4) + '</td>' +
+      '<td class="num mono-num">' + (res.hasCost ? fmtFixed(res.summary.sumRatio, 4) : '—') + '</td>' +
+      '<td class="num mono-num">' + fmtFixed(res.summary.sumQ, 4) + '</td>' +
+      '</tr></tbody></table></div>' +
+      '<div class="param-strip">' +
+      '<span class="param-item">S<sub>&minus;min</sub>:<strong>' + (res.hasCost ? fmtFixed(res.summary.sMinusMin, 4) : '—') + '</strong></span>' +
+      '<span class="param-item">&Sigma;S<sub>&minus;</sub>:<strong>' + fmtFixed(res.summary.sumSMinus, 4) + '</strong></span>' +
+      '<span class="param-item">&Sigma;(S<sub>&minus;min</sub> / S<sub>&minus;</sub>):<strong>' + (res.hasCost ? fmtFixed(res.summary.sumRatio, 4) : '—') + '</strong></span>' +
+      '<span class="param-item">Q<sub>max</sub>:<strong>' + fmtFixed(res.summary.qMax, 4) + '</strong></span>' +
+      '</div></div></section>';
+
+    // 8. Langkah 6: Utilitas (U_i) & Peringkat
+    html +=
+      '<section class="card">' +
+      '<div class="card-header">' +
+      '<div class="card-title-group">' +
+      '<h3 class="card-title">Langkah 6 — Utilitas Kuantitatif (U<sub>i</sub>) &amp; Peringkat Akhir</h3>' +
+      '<p class="card-desc">U<sub>i</sub> = (Q<sub>i</sub> / Q<sub>max</sub>) &times; 100% diurutkan dari nilai tertinggi ke terendah</p>' +
+      '</div>' +
+      '</div>' +
+      '<div class="card-body flush"><div class="table-wrap">' +
+      '<table class="data-table"><thead><tr>' +
+      '<th class="center">Peringkat</th>' +
+      '<th>Kode</th>' +
+      '<th>Alternatif Laptop</th>' +
+      '<th class="num">Q<sub>i</sub></th>' +
+      '<th class="num">U<sub>i</sub> (%)</th>' +
+      '<th>Status Rekomendasi</th>' +
+      '</tr></thead><tbody>';
+
+    res.ranking.forEach(function (r) {
+      var isTop = r.peringkat === 1;
+      html +=
+        '<tr class="' + (isTop ? 'row-winner' : '') + '">' +
+        '<td class="center mono-num"><strong>' + r.peringkat + '</strong></td>' +
+        '<td><span class="code-chip">' + esc(r.kode) + '</span></td>' +
+        '<td class="cell-primary">' + esc(r.nama) + '</td>' +
+        '<td class="num mono-num">' + fmtFixed(r.q, 4) + '</td>' +
+        '<td class="num mono-num"><strong>' + fmtPercent(r.u) + '</strong></td>' +
+        '<td>' +
+        (isTop
+          ? '<span class="badge badge-accent">Rekomendasi Utama</span>'
+          : '<span class="badge badge-neutral">Alternatif #' + r.peringkat + '</span>') +
+        '</td>' +
+        '</tr>';
+    });
+
+    html += '</tbody></table></div></div></section>';
+
+    // 9. Analisis Sensitivitas Bobot (±10%)
+    if (sens.hasResult) {
+      var sensAllStable = sens.stableCount === sens.totalScenarios;
+      html +=
+        '<section class="card">' +
+        '<div class="card-header">' +
+        '<div class="card-title-group">' +
+        '<h3 class="card-title">Analisis Sensitivitas Bobot (&plusmn;10%)</h3>' +
+        '<p class="card-desc">Pengujian kestabilan Peringkat 1 ketika bobot tiap kriteria diubah &plusmn;10% lalu dinormalisasi ulang</p>' +
+        '</div>' +
+        '<span class="badge ' + (sensAllStable ? 'badge-stabil' : 'badge-warning') + '">' +
+        sens.stableCount + '/' + sens.totalScenarios + ' skenario stabil (' + esc(sens.baselineWinner.kode) + ')' +
+        '</span>' +
+        '</div>' +
+        '<div class="card-body flush"><div class="table-wrap">' +
+        '<table class="data-table"><thead><tr>' +
+        '<th>Skenario</th>' +
+        '<th>Kriteria Diuji</th>' +
+        '<th class="num">Bobot Baru (w\'<sub>j</sub>)</th>' +
+        '<th>Peringkat 1</th>' +
+        '<th class="num">Q<sub>max</sub></th>' +
+        '<th>Stabilitas</th>' +
+        '</tr></thead><tbody>';
+
+      sens.scenarios.forEach(function (s) {
+        html +=
+          '<tr>' +
+          '<td><span class="code-chip">' + esc(s.skenarioLabel) + '</span></td>' +
+          '<td class="cell-primary">' + esc(s.kriteriaNama) + '</td>' +
+          '<td class="num mono-num">' + fmtFixed(s.bobotBaruNormal, 4) + '</td>' +
+          '<td><span class="code-chip">' + esc(s.winnerKode) + '</span> <span class="cell-muted">' + esc(s.winnerNama) + '</span></td>' +
+          '<td class="num mono-num">' + fmtFixed(s.qMax, 4) + '</td>' +
+          '<td><span class="badge ' + (s.stabil ? 'badge-stabil' : 'badge-warning') + '">' + (s.stabil ? 'Stabil' : 'Berubah') + '</span></td>' +
+          '</tr>';
+      });
+
+      html += '</tbody></table></div></div></section>';
+    }
+
+    mount.innerHTML = html;
   }
 
-  /* ---------- PAGE: DATA ALTERNATIF ---------- */
-  function initAlternatifEvents() {
-    $('btn-add-alternatif').addEventListener('click', () => openAlternatifForm());
-    $('btn-cancel-alternatif').addEventListener('click', () => $('alternatif-form-panel').classList.add('hidden'));
+  function renderFeasibilityTable(res) {
+    var html =
+      '<section class="card">' +
+      '<div class="card-header">' +
+      '<div class="card-title-group">' +
+      '<h3 class="card-title">Penyaringan Kelayakan Alternatif</h3>' +
+      '<p class="card-desc">Status kelayakan berdasarkan batas penyaringan aktif (' + res.penyaringan.layak.length + ' Layak, ' + res.penyaringan.gugur.length + ' Gugur)</p>' +
+      '</div>' +
+      '</div>' +
+      '<div class="card-body flush"><div class="table-wrap">' +
+      '<table class="data-table"><thead><tr>' +
+      '<th>Kode</th>' +
+      '<th>Model Laptop</th>' +
+      '<th>Status</th>' +
+      '<th>Keterangan Evaluasi</th>' +
+      '</tr></thead><tbody>';
 
-    $('alternatif-form').addEventListener('submit', e => {
-      e.preventDefault();
-      if (currentUser?.peran !== 'admin') return;
-      const id = $('alternatif-id').value;
-      const kode = $('alternatif-kode').value.trim().toUpperCase();
-      const nama = $('alternatif-nama').value.trim();
-      const deskripsi = $('alternatif-deskripsi').value.trim();
-      const errBox = $('alternatif-form-error');
+    res.penyaringan.evaluasi.forEach(function (ev) {
+      var isLayak = ev.status === 'Layak';
+      html +=
+        '<tr class="' + (isLayak ? '' : 'row-gugur') + '">' +
+        '<td><span class="code-chip">' + esc(ev.alternatif.kode) + '</span></td>' +
+        '<td class="cell-primary">' + esc(ev.alternatif.nama) + '</td>' +
+        '<td><span class="badge ' + (isLayak ? 'badge-layak' : 'badge-gugur') + '">' + ev.status + '</span></td>' +
+        '<td class="cell-muted">' +
+        (isLayak ? 'Memenuhi seluruh kriteria penyaringan' : esc(ev.alasan.join('; '))) +
+        '</td>' +
+        '</tr>';
+    });
 
-      if (!kode || !nama) {
-        errBox.textContent = 'Kode dan nama alternatif wajib diisi.';
-        errBox.classList.remove('hidden');
-        return;
+    html += '</tbody></table></div></div></section>';
+    return html;
+  }
+
+  function renderMatrixCard(titleHtml, descHtml, kriteria, rows, cellFormatter, colSums) {
+    var html =
+      '<section class="card">' +
+      '<div class="card-header">' +
+      '<div class="card-title-group">' +
+      '<h3 class="card-title">' + titleHtml + '</h3>' +
+      '<p class="card-desc">' + descHtml + '</p>' +
+      '</div>' +
+      '</div>' +
+      '<div class="card-body flush"><div class="table-wrap">' +
+      '<table class="data-table"><thead><tr>' +
+      '<th>Kode</th><th>Alternatif</th>';
+
+    kriteria.forEach(function (k) {
+      html +=
+        '<th class="num">' +
+        esc(k.kode) +
+        '<span class="th-sub">' + esc(k.nama) + (k.satuan ? ' (' + esc(k.satuan) + ')' : '') + '</span>' +
+        '</th>';
+    });
+
+    html += '</tr></thead><tbody>';
+
+    rows.forEach(function (row) {
+      html +=
+        '<tr>' +
+        '<td><span class="code-chip">' + esc(row.kode) + '</span></td>' +
+        '<td class="cell-primary">' + esc(row.nama) + '</td>';
+
+      kriteria.forEach(function (k) {
+        html += '<td class="num mono-num">' + cellFormatter(row.values[k.id]) + '</td>';
+      });
+
+      html += '</tr>';
+    });
+
+    if (colSums) {
+      html += '<tr class="row-summary"><td colspan="2">Jumlah (&Sigma;x<sub>ij</sub>)</td>';
+      kriteria.forEach(function (k) {
+        html += '<td class="num mono-num">' + fmtSpec(colSums[k.id]) + '</td>';
+      });
+      html += '</tr>';
+    }
+
+    html += '</tbody></table></div></div></section>';
+    return html;
+  }
+
+  /* ---------- VIEW 3: KELOLA KRITERIA & BOBOT ---------- */
+
+  function renderKriteriaView() {
+    var db = state.db;
+    var bobotInfo = window.COPRAS.normalizeWeights(db.kriteria);
+    var html = '';
+
+    html +=
+      '<div class="page-header">' +
+      '<div>' +
+      '<h1 class="page-title">Kelola Kriteria &amp; Bobot</h1>' +
+      '<p class="page-subtitle">Ubah bobot, atribut, satuan, atau tambah kriteria baru secara langsung tanpa autentikasi</p>' +
+      '</div>' +
+      '<div class="page-actions">' +
+      '<button type="button" class="btn btn-primary" id="btnAddKriteria">+ Tambah Kriteria</button>' +
+      '</div>' +
+      '</div>';
+
+    if (state.kriteriaError) {
+      html += '<div class="notice notice-error" id="kriteriaErrorBox"><span>' + esc(state.kriteriaError) + '</span></div>';
+    } else {
+      html += '<div class="notice notice-error" id="kriteriaErrorBox" style="display:none;"><span></span></div>';
+    }
+
+    if (state.kriteriaSuccess) {
+      html += '<div class="notice notice-success"><span>' + esc(state.kriteriaSuccess) + '</span></div>';
+    }
+
+    // Live Weight Summary Strip
+    html +=
+      '<div class="status-strip">' +
+      '<div class="status-metrics">' +
+      '<span>Kriteria Aktif: <strong id="statCritCount">' + db.kriteria.length + '</strong></span>' +
+      '<span>Total Bobot Awal: <strong class="mono-num" id="statTotalBobot">' + fmtSpec(bobotInfo.totalBobot) + '</strong></span>' +
+      '<span>Total Bobot Normal: <strong class="mono-num" id="statTotalNormal">' + fmtFixed(bobotInfo.totalNormal, 3) + '</strong></span>' +
+      '</div>' +
+      '<span class="cell-muted">Perubahan bobot langsung tersimpan &amp; dinormalisasi otomatis</span>' +
+      '</div>';
+
+    // Add / Edit Criterion Form Card
+    if (state.kriteriaFormMode) {
+      var isEdit = state.kriteriaFormMode === 'edit';
+      var target = isEdit
+        ? db.kriteria.find(function (k) { return k.id === state.editingKriteriaId; })
+        : null;
+      var suggestedCode = window.SPKData.generateNextCode(db.kriteria, 'C');
+
+      html +=
+        '<section class="card editor-card">' +
+        '<div class="card-header">' +
+        '<div class="card-title-group">' +
+        '<h2 class="card-title">' + (isEdit ? 'Ubah Kriteria ' + esc(target.kode) : 'Tambah Kriteria Baru') + '</h2>' +
+        '<p class="card-desc">' +
+        (isEdit
+          ? 'Perbarui atribut, satuan, bobot, atau keterangan syarat kriteria'
+          : 'Kriteria baru akan otomatis ditambahkan ke matriks alternatif dan penyaringan COPRAS') +
+        '</p>' +
+        '</div>' +
+        '</div>' +
+        '<div class="card-body">' +
+        '<form id="kriteriaForm" novalidate>' +
+        '<div class="form-grid-3">' +
+        '<div class="form-group">' +
+        '<label class="form-label" for="kfKode">Kode Kriteria</label>' +
+        '<input type="text" class="input" id="kfKode" value="' + esc(isEdit ? target.kode : suggestedCode) + '" ' + (isEdit ? 'readonly' : '') + ' placeholder="C6" required />' +
+        '</div>' +
+        '<div class="form-group">' +
+        '<label class="form-label" for="kfNama">Nama Kriteria</label>' +
+        '<input type="text" class="input" id="kfNama" value="' + esc(isEdit ? target.nama : '') + '" placeholder="Mis. Garansi / Layar" required />' +
+        '</div>' +
+        '<div class="form-group">' +
+        '<label class="form-label" for="kfSatuan">Satuan</label>' +
+        '<input type="text" class="input" id="kfSatuan" value="' + esc(isEdit ? target.satuan : '') + '" placeholder="Mis. tahun, inci, skor" />' +
+        '</div>' +
+        '<div class="form-group">' +
+        '<label class="form-label" for="kfAtribut">Atribut</label>' +
+        '<select class="select" id="kfAtribut">' +
+        '<option value="manfaat"' + (isEdit && target.atribut === 'manfaat' ? ' selected' : '') + '>Manfaat (Semakin besar semakin baik)</option>' +
+        '<option value="biaya"' + (isEdit && target.atribut === 'biaya' ? ' selected' : '') + '>Biaya (Semakin kecil semakin baik)</option>' +
+        '</select>' +
+        '</div>' +
+        '<div class="form-group">' +
+        '<label class="form-label" for="kfBobot">Bobot Awal (&gt; 0)</label>' +
+        '<input type="number" step="any" min="0.01" class="input" id="kfBobot" value="' + esc(isEdit ? target.bobot : '10') + '" required />' +
+        '</div>' +
+        (!isEdit
+          ? '<div class="form-group">' +
+            '<label class="form-label" for="kfDefaultVal">Nilai Awal Alternatif (&gt; 0)</label>' +
+            '<input type="number" step="any" min="0.01" class="input" id="kfDefaultVal" value="1" required />' +
+            '<span class="form-hint">Dapat disesuaikan per laptop di menu Alternatif</span>' +
+            '</div>'
+          : '<div class="form-group">' +
+            '<label class="form-label">Bobot Normal Saat Ini</label>' +
+            '<input type="text" class="input" value="' + fmtFixed((Number(target.bobot) / bobotInfo.totalBobot) || 0, 3) + '" readonly />' +
+            '</div>') +
+        '</div>' +
+        '<div class="form-group" style="margin-top:14px;">' +
+        '<label class="form-label" for="kfSyarat">Keterangan Syarat</label>' +
+        '<input type="text" class="input" id="kfSyarat" value="' + esc(isEdit ? target.syarat_info : '') + '" placeholder="Contoh: Semakin tinggi semakin baik (durasi garansi resmi)" />' +
+        '</div>' +
+        '<div class="form-actions">' +
+        '<button type="button" class="btn" id="btnCancelKriteriaForm">Batal</button>' +
+        '<button type="submit" class="btn btn-primary">' + (isEdit ? 'Simpan Perubahan' : 'Simpan Kriteria') + '</button>' +
+        '</div>' +
+        '</form>' +
+        '</div>' +
+        '</section>';
+    }
+
+    // Criteria Table with Inline Weight Editing
+    html +=
+      '<section class="card">' +
+      '<div class="card-header">' +
+      '<div class="card-title-group">' +
+      '<h2 class="card-title">Daftar Kriteria Aktif</h2>' +
+      '<p class="card-desc">Edit bobot langsung pada kolom Bobot Awal atau klik Ubah untuk mengubah detail kriteria</p>' +
+      '</div>' +
+      '</div>' +
+      '<div class="card-body flush"><div class="table-wrap">' +
+      '<table class="data-table"><thead><tr>' +
+      '<th>Kode</th>' +
+      '<th>Nama Kriteria</th>' +
+      '<th>Satuan</th>' +
+      '<th>Atribut</th>' +
+      '<th class="num">Bobot Awal</th>' +
+      '<th class="num">Bobot Normal</th>' +
+      '<th>Keterangan Syarat</th>' +
+      '<th class="num">Aksi</th>' +
+      '</tr></thead><tbody>';
+
+    bobotInfo.items.forEach(function (w, idx) {
+      var k = db.kriteria[idx];
+      var badgeCls = k.atribut === 'manfaat' ? 'badge-benefit' : 'badge-cost';
+      var attrLabel = k.atribut === 'manfaat' ? 'Manfaat' : 'Biaya';
+      var isDeleting = state.deletingKriteriaId === k.id;
+
+      html +=
+        '<tr>' +
+        '<td><span class="code-chip">' + esc(k.kode) + '</span></td>' +
+        '<td class="cell-primary">' + esc(k.nama) + '</td>' +
+        '<td class="cell-muted">' + esc(k.satuan || '—') + '</td>' +
+        '<td><span class="badge ' + badgeCls + '">' + attrLabel + '</span></td>' +
+        '<td class="num">' +
+        '<input type="number" step="any" min="0.01" class="input input-inline" data-inline-weight="' + esc(k.id) + '" value="' + esc(k.bobot) + '" aria-label="Bobot ' + esc(k.nama) + '" />' +
+        '</td>' +
+        '<td class="num mono-num" data-norm-cell="' + esc(k.id) + '">' + fmtFixed(w.bobotNormal, 3) + '</td>' +
+        '<td class="cell-muted">' + esc(k.syarat_info || '—') + '</td>' +
+        '<td class="num"><div class="row-actions">';
+
+      if (isDeleting) {
+        html +=
+          '<button type="button" class="btn btn-xs btn-danger-soft" data-confirm-del-k="' + esc(k.id) + '">Hapus</button>' +
+          '<button type="button" class="btn btn-xs" data-cancel-del-k="1">Batal</button>';
+      } else {
+        html +=
+          '<button type="button" class="btn btn-xs" data-edit-k="' + esc(k.id) + '">Ubah</button>' +
+          '<button type="button" class="btn btn-xs btn-ghost" data-ask-del-k="' + esc(k.id) + '">Hapus</button>';
       }
 
-      const duplicate = db.alternatif.find(
-        a => a.kode.toLowerCase() === kode.toLowerCase() && String(a.id_alternatif) !== String(id)
-      );
-      if (duplicate) {
-        errBox.textContent = `Kode alternatif "${kode}" sudah digunakan.`;
-        errBox.classList.remove('hidden');
-        return;
-      }
+      html += '</div></td></tr>';
+    });
 
-      errBox.classList.add('hidden');
+    html +=
+      '<tr class="row-summary">' +
+      '<td colspan="4">Total</td>' +
+      '<td class="num mono-num" id="tblTotalBobot">' + fmtSpec(bobotInfo.totalBobot) + '</td>' +
+      '<td class="num mono-num" id="tblTotalNormal">' + fmtFixed(bobotInfo.totalNormal, 3) + '</td>' +
+      '<td colspan="2"></td>' +
+      '</tr></tbody></table></div></div></section>';
 
-      if (id) {
-        const target = db.alternatif.find(a => String(a.id_alternatif) === String(id));
-        if (target) {
-          target.kode = kode;
-          target.nama = nama;
-          target.deskripsi = deskripsi;
+    return html;
+  }
+
+  function bindKriteriaEvents() {
+    var addBtn = document.getElementById('btnAddKriteria');
+    if (addBtn) {
+      addBtn.addEventListener('click', function () {
+        state.kriteriaFormMode = 'add';
+        state.editingKriteriaId = null;
+        state.kriteriaError = '';
+        state.kriteriaSuccess = '';
+        render();
+      });
+    }
+
+    var cancelBtn = document.getElementById('btnCancelKriteriaForm');
+    if (cancelBtn) {
+      cancelBtn.addEventListener('click', function () {
+        state.kriteriaFormMode = null;
+        state.editingKriteriaId = null;
+        state.kriteriaError = '';
+        render();
+      });
+    }
+
+    var form = document.getElementById('kriteriaForm');
+    if (form) {
+      form.addEventListener('submit', function (e) {
+        e.preventDefault();
+        handleKriteriaSubmit();
+      });
+    }
+
+    // Inline weight editing (live without re-rendering DOM so focus stays put)
+    document.querySelectorAll('input[data-inline-weight]').forEach(function (inp) {
+      inp.addEventListener('input', function () {
+        var kId = inp.getAttribute('data-inline-weight');
+        var raw = inp.value.trim();
+        var num = Number(raw);
+        var errBox = document.getElementById('kriteriaErrorBox');
+
+        if (raw === '' || !Number.isFinite(num) || num <= 0) {
+          inp.classList.add('input-invalid');
+          if (errBox) {
+            errBox.style.display = 'flex';
+            errBox.querySelector('span').textContent = 'Bobot kriteria harus berupa angka lebih besar dari 0.';
+          }
+          return;
         }
-        showToast(`Alternatif ${kode} berhasil diperbarui.`);
+
+        inp.classList.remove('input-invalid');
+        if (errBox) {
+          errBox.style.display = 'none';
+        }
+
+        var target = state.db.kriteria.find(function (k) { return k.id === kId; });
+        if (target) {
+          target.bobot = num;
+          window.SPKData.saveData(state.db);
+          refreshInlineNormalizedWeights();
+        }
+      });
+    });
+
+    document.querySelectorAll('button[data-edit-k]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        state.kriteriaFormMode = 'edit';
+        state.editingKriteriaId = btn.getAttribute('data-edit-k');
+        state.deletingKriteriaId = null;
+        state.kriteriaError = '';
+        state.kriteriaSuccess = '';
+        render();
+      });
+    });
+
+    document.querySelectorAll('button[data-ask-del-k]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        if (state.db.kriteria.length <= 1) {
+          state.kriteriaError = 'Minimal harus terdapat 1 kriteria penilaian.';
+          state.kriteriaSuccess = '';
+          render();
+          return;
+        }
+        state.deletingKriteriaId = btn.getAttribute('data-ask-del-k');
+        state.kriteriaError = '';
+        render();
+      });
+    });
+
+    document.querySelectorAll('button[data-cancel-del-k]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        state.deletingKriteriaId = null;
+        render();
+      });
+    });
+
+    document.querySelectorAll('button[data-confirm-del-k]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var delId = btn.getAttribute('data-confirm-del-k');
+        if (state.db.kriteria.length <= 1) {
+          state.kriteriaError = 'Minimal harus terdapat 1 kriteria penilaian.';
+          render();
+          return;
+        }
+        state.db.kriteria = state.db.kriteria.filter(function (k) { return k.id !== delId; });
+        state.db.alternatif.forEach(function (alt) {
+          if (alt.nilai && Object.prototype.hasOwnProperty.call(alt.nilai, delId)) {
+            delete alt.nilai[delId];
+          }
+        });
+        delete state.filters[delId];
+        window.SPKData.saveData(state.db);
+        state.deletingKriteriaId = null;
+        state.kriteriaSuccess = 'Kriteria ' + delId + ' berhasil dihapus dan bobot telah dinormalisasi ulang.';
+        render();
+      });
+    });
+  }
+
+  function refreshInlineNormalizedWeights() {
+    var bobotInfo = window.COPRAS.normalizeWeights(state.db.kriteria);
+    bobotInfo.items.forEach(function (w) {
+      var cell = document.querySelector('[data-norm-cell="' + w.id + '"]');
+      if (cell) cell.textContent = fmtFixed(w.bobotNormal, 3);
+    });
+    var statTotal = document.getElementById('statTotalBobot');
+    var statNorm = document.getElementById('statTotalNormal');
+    var tblTotal = document.getElementById('tblTotalBobot');
+    var tblNorm = document.getElementById('tblTotalNormal');
+    if (statTotal) statTotal.textContent = fmtSpec(bobotInfo.totalBobot);
+    if (statNorm) statNorm.textContent = fmtFixed(bobotInfo.totalNormal, 3);
+    if (tblTotal) tblTotal.textContent = fmtSpec(bobotInfo.totalBobot);
+    if (tblNorm) tblNorm.textContent = fmtFixed(bobotInfo.totalNormal, 3);
+  }
+
+  function handleKriteriaSubmit() {
+    var kode = (document.getElementById('kfKode').value || '').trim().toUpperCase();
+    var nama = (document.getElementById('kfNama').value || '').trim();
+    var satuan = (document.getElementById('kfSatuan').value || '').trim();
+    var atribut = document.getElementById('kfAtribut').value === 'biaya' ? 'biaya' : 'manfaat';
+    var bobotRaw = (document.getElementById('kfBobot').value || '').trim();
+    var bobot = Number(bobotRaw);
+    var syarat = (document.getElementById('kfSyarat').value || '').trim();
+
+    function showKriteriaInlineError(msg) {
+      state.kriteriaError = msg;
+      var errBox = document.getElementById('kriteriaErrorBox');
+      if (errBox) {
+        errBox.style.display = 'flex';
+        var sp = errBox.querySelector('span');
+        if (sp) sp.textContent = msg;
+        else errBox.textContent = msg;
       } else {
-        db.alternatif.push({
-          id_alternatif: DB.nextId(db.alternatif, 'id_alternatif'),
-          kode,
-          nama,
-          deskripsi
-        });
-        showToast(`Alternatif ${kode} berhasil ditambahkan.`);
+        render();
       }
-
-      persist();
-      $('alternatif-form-panel').classList.add('hidden');
-      renderAlternatifPage();
-    });
-  }
-
-  function openAlternatifForm(item = null) {
-    $('alternatif-form-error').classList.add('hidden');
-    $('alternatif-form-title').textContent = item ? `Ubah Alternatif (${item.kode})` : 'Tambah Alternatif Baru';
-    $('alternatif-id').value = item ? item.id_alternatif : '';
-    $('alternatif-kode').value = item ? item.kode : `A${db.alternatif.length + 1}`;
-    $('alternatif-nama').value = item ? item.nama : '';
-    $('alternatif-deskripsi').value = item ? (item.deskripsi || '') : '';
-    $('alternatif-form-panel').classList.remove('hidden');
-    $('alternatif-kode').focus();
-  }
-
-  function renderAlternatifPage() {
-    const isAdmin = currentUser?.peran === 'admin';
-    if (!isAdmin) $('alternatif-form-panel').classList.add('hidden');
-
-    $('alternatif-table-wrap').innerHTML = `
-      <table class="table">
-        <thead>
-          <tr>
-            <th style="width:72px;">Kode</th>
-            <th style="width:220px;">Nama Metode Pemadaman</th>
-            <th>Deskripsi</th>
-            ${isAdmin ? '<th style="width:140px;">Aksi</th>' : ''}
-          </tr>
-        </thead>
-        <tbody>
-          ${db.alternatif.map(a => `
-            <tr>
-              <td><span class="code-pill">${escapeHtml(a.kode)}</span></td>
-              <td><strong>${escapeHtml(a.nama)}</strong></td>
-              <td>${escapeHtml(a.deskripsi || '-')}</td>
-              ${isAdmin ? `
-                <td>
-                  <div class="btn-group">
-                    <button type="button" class="btn btn-secondary btn-sm" data-edit-alt="${a.id_alternatif}">Ubah</button>
-                    <button type="button" class="btn btn-danger-outline btn-sm" data-del-alt="${a.id_alternatif}">Hapus</button>
-                  </div>
-                </td>
-              ` : ''}
-            </tr>
-          `).join('')}
-        </tbody>
-      </table>
-    `;
-
-    if (isAdmin) {
-      document.querySelectorAll('[data-edit-alt]').forEach(btn => {
-        btn.addEventListener('click', () => {
-          const item = db.alternatif.find(a => String(a.id_alternatif) === btn.dataset.editAlt);
-          if (item) openAlternatifForm(item);
-        });
-      });
-
-      document.querySelectorAll('[data-del-alt]').forEach(btn => {
-        btn.addEventListener('click', () => {
-          const id = Number(btn.dataset.delAlt);
-          const item = db.alternatif.find(a => a.id_alternatif === id);
-          if (!item) return;
-          if (!confirm(`Hapus alternatif ${item.kode} (${item.nama}) beserta aturan dan penilaiannya?`)) return;
-          db.alternatif = db.alternatif.filter(a => a.id_alternatif !== id);
-          db.aturan = db.aturan.filter(r => r.id_alternatif !== id);
-          db.penilaian = db.penilaian.filter(p => p.id_alternatif !== id);
-          persist();
-          renderAlternatifPage();
-          showToast(`Alternatif ${item.kode} dihapus.`);
-        });
-      });
     }
-  }
 
-  /* ---------- PAGE: ATURAN PENYARINGAN ---------- */
-  function initAturanEvents() {
-    $('btn-add-aturan').addEventListener('click', () => {
-      populateAturanFormSelects();
-      $('aturan-form-error').classList.add('hidden');
-      $('aturan-form-panel').classList.remove('hidden');
-    });
+    if (!kode) {
+      showKriteriaInlineError('Kode kriteria wajib diisi.');
+      return;
+    }
+    if (!nama) {
+      showKriteriaInlineError('Nama kriteria wajib diisi.');
+      return;
+    }
+    if (bobotRaw === '' || !Number.isFinite(bobot) || bobot <= 0) {
+      showKriteriaInlineError('Bobot awal harus berupa angka positif (> 0).');
+      return;
+    }
 
-    $('btn-cancel-aturan').addEventListener('click', () => $('aturan-form-panel').classList.add('hidden'));
-    $('aturan-kondisi').addEventListener('change', () => updateAturanSyaratOptions());
-
-    $('aturan-form').addEventListener('submit', e => {
-      e.preventDefault();
-      if (currentUser?.peran !== 'admin') return;
-      const id_alternatif = Number($('aturan-alternatif').value);
-      const kondisi = $('aturan-kondisi').value;
-      const nilai_syarat = $('aturan-syarat').value;
-      const errBox = $('aturan-form-error');
-
-      const exists = db.aturan.find(
-        r => r.id_alternatif === id_alternatif && r.kondisi === kondisi
-      );
+    if (state.kriteriaFormMode === 'add') {
+      var exists = state.db.kriteria.some(function (k) {
+        return k.id.toUpperCase() === kode || k.kode.toUpperCase() === kode;
+      });
       if (exists) {
-        errBox.textContent = 'Aturan untuk kombinasi alternatif dan kondisi tersebut sudah terdaftar.';
-        errBox.classList.remove('hidden');
+        showKriteriaInlineError('Kode kriteria "' + kode + '" sudah digunakan.');
         return;
       }
 
-      errBox.classList.add('hidden');
-      db.aturan.push({
-        id_aturan: DB.nextId(db.aturan, 'id_aturan'),
-        id_alternatif,
-        kondisi,
-        nilai_syarat
+      var defValRaw = (document.getElementById('kfDefaultVal').value || '').trim();
+      var defVal = Number(defValRaw);
+      if (defValRaw === '' || !Number.isFinite(defVal) || defVal <= 0) {
+        showKriteriaInlineError('Nilai awal alternatif harus berupa angka positif (> 0).');
+        return;
+      }
+
+      state.db.kriteria.push({
+        id: kode,
+        kode: kode,
+        nama: nama,
+        satuan: satuan,
+        atribut: atribut,
+        bobot: bobot,
+        syarat_info: syarat || (atribut === 'biaya' ? 'Semakin rendah semakin baik' : 'Semakin besar semakin baik')
       });
-      persist();
-      $('aturan-form-panel').classList.add('hidden');
-      renderAturanPage();
-      showToast('Aturan penyaringan berhasil ditambahkan.');
-    });
-  }
 
-  function populateAturanFormSelects() {
-    $('aturan-alternatif').innerHTML = db.alternatif
-      .map(a => `<option value="${a.id_alternatif}">${escapeHtml(a.kode)} — ${escapeHtml(a.nama)}</option>`)
-      .join('');
-    $('aturan-kondisi').innerHTML = CONDITION_DEFINITIONS
-      .map(c => `<option value="${c.key}">${escapeHtml(c.label)}</option>`)
-      .join('');
-    updateAturanSyaratOptions();
-  }
-
-  function updateAturanSyaratOptions() {
-    const key = $('aturan-kondisi').value;
-    const def = CONDITION_DEFINITIONS.find(c => c.key === key);
-    $('aturan-syarat').innerHTML = (def ? def.options : [])
-      .map(o => `<option value="${o.value}">${escapeHtml(o.label)}</option>`)
-      .join('');
-  }
-
-  function renderAturanPage() {
-    const isAdmin = currentUser?.peran === 'admin';
-    if (!isAdmin) $('aturan-form-panel').classList.add('hidden');
-
-    $('aturan-table-wrap').innerHTML = `
-      <table class="table">
-        <thead>
-          <tr>
-            <th>Alternatif</th>
-            <th>Parameter Kondisi Lapangan</th>
-            <th>Nilai Syarat Wajib</th>
-            ${isAdmin ? '<th style="width:90px;">Aksi</th>' : ''}
-          </tr>
-        </thead>
-        <tbody>
-          ${db.aturan.map(r => {
-            const alt = db.alternatif.find(a => a.id_alternatif === r.id_alternatif);
-            return `
-              <tr>
-                <td>
-                  <span class="code-pill">${escapeHtml(alt ? alt.kode : '?')}</span>
-                  <strong>${escapeHtml(alt ? alt.nama : 'Alternatif terhapus')}</strong>
-                </td>
-                <td>${escapeHtml(getConditionLabel(r.kondisi))}</td>
-                <td><span class="badge badge-neutral">${escapeHtml(getConditionOptionLabel(r.kondisi, r.nilai_syarat))}</span></td>
-                ${isAdmin ? `
-                  <td>
-                    <button type="button" class="btn btn-danger-outline btn-sm" data-del-aturan="${r.id_aturan}">Hapus</button>
-                  </td>
-                ` : ''}
-              </tr>
-            `;
-          }).join('')}
-        </tbody>
-      </table>
-    `;
-
-    if (isAdmin) {
-      document.querySelectorAll('[data-del-aturan]').forEach(btn => {
-        btn.addEventListener('click', () => {
-          const id = Number(btn.dataset.delAturan);
-          if (!confirm('Hapus syarat penyaringan ini?')) return;
-          db.aturan = db.aturan.filter(r => r.id_aturan !== id);
-          persist();
-          renderAturanPage();
-          showToast('Aturan penyaringan dihapus.');
-        });
+      state.db.alternatif.forEach(function (alt) {
+        if (!alt.nilai) alt.nilai = {};
+        alt.nilai[kode] = defVal;
       });
+
+      window.SPKData.saveData(state.db);
+      state.kriteriaFormMode = null;
+      state.kriteriaError = '';
+      state.kriteriaSuccess =
+        'Kriteria ' + kode + ' (' + nama + ') berhasil ditambahkan. Nilai tiap laptop dapat disesuaikan di menu Kelola Alternatif & Nilai.';
+      render();
+    } else {
+      var target = state.db.kriteria.find(function (k) { return k.id === state.editingKriteriaId; });
+      if (target) {
+        target.nama = nama;
+        target.satuan = satuan;
+        target.atribut = atribut;
+        target.bobot = bobot;
+        target.syarat_info = syarat;
+        window.SPKData.saveData(state.db);
+      }
+      state.kriteriaFormMode = null;
+      state.editingKriteriaId = null;
+      state.kriteriaError = '';
+      state.kriteriaSuccess = 'Perubahan kriteria ' + kode + ' berhasil disimpan.';
+      render();
     }
   }
 
-  /* ---------- PAGE: BOBOT & PENILAIAN PAKAR ---------- */
-  function initPenilaianEvents() {
-    $('select-expert').addEventListener('change', () => renderExpertForms());
+  /* ---------- VIEW 4: KELOLA ALTERNATIF & NILAI ---------- */
 
-    $('weight-form').addEventListener('submit', e => {
-      e.preventDefault();
-      if (currentUser?.peran !== 'admin' && currentUser?.peran !== 'pakar') return;
+  function renderAlternatifView() {
+    var db = state.db;
+    var html = '';
 
-      const expertId = Number($('select-expert').value);
-      const errBox = $('weight-error');
-      const errors = [];
-      const parsed = [];
+    html +=
+      '<div class="page-header">' +
+      '<div>' +
+      '<h1 class="page-title">Kelola Alternatif &amp; Nilai</h1>' +
+      '<p class="page-subtitle">Tambah kandidat laptop atau perbarui matriks nilai spesifikasi untuk seluruh kriteria aktif</p>' +
+      '</div>' +
+      '<div class="page-actions">' +
+      '<button type="button" class="btn btn-primary" id="btnAddAlternatif">+ Tambah Alternatif</button>' +
+      '</div>' +
+      '</div>';
 
-      document.querySelectorAll('[data-weight-kriteria]').forEach(input => {
-        input.classList.remove('input-invalid');
-        const idKriteria = Number(input.dataset.weightKriteria);
-        const k = db.kriteria.find(x => x.id_kriteria === idKriteria);
-        const check = COPRASEngine.validateWeight(input.value.trim());
-        if (!check.valid) {
-          input.classList.add('input-invalid');
-          errors.push(`${k ? k.kode : idKriteria}: ${check.message}`);
-        } else {
-          parsed.push({ id_kriteria: idKriteria, nilai_bobot: check.value });
-        }
+    if (state.alternatifError) {
+      html += '<div class="notice notice-error" id="alternatifErrorBox"><span>' + esc(state.alternatifError) + '</span></div>';
+    } else {
+      html += '<div class="notice notice-error" id="alternatifErrorBox" style="display:none;"><span></span></div>';
+    }
+
+    if (state.alternatifSuccess) {
+      html += '<div class="notice notice-success"><span>' + esc(state.alternatifSuccess) + '</span></div>';
+    }
+
+    // Add / Edit Alternative Form Card
+    if (state.alternatifFormMode) {
+      var isEdit = state.alternatifFormMode === 'edit';
+      var target = isEdit
+        ? db.alternatif.find(function (a) { return a.id === state.editingAlternatifId; })
+        : null;
+      var suggestedCode = window.SPKData.generateNextCode(db.alternatif, 'A');
+
+      html +=
+        '<section class="card editor-card">' +
+        '<div class="card-header">' +
+        '<div class="card-title-group">' +
+        '<h2 class="card-title">' + (isEdit ? 'Ubah Alternatif ' + esc(target.kode) : 'Tambah Alternatif Laptop') + '</h2>' +
+        '<p class="card-desc">Seluruh nilai kriteria harus bernilai angka positif (&gt; 0)</p>' +
+        '</div>' +
+        '</div>' +
+        '<div class="card-body">' +
+        '<form id="alternatifForm" novalidate>' +
+        '<div class="form-grid">' +
+        '<div class="form-group">' +
+        '<label class="form-label" for="afKode">Kode Alternatif</label>' +
+        '<input type="text" class="input" id="afKode" value="' + esc(isEdit ? target.kode : suggestedCode) + '" ' + (isEdit ? 'readonly' : '') + ' placeholder="A5" required />' +
+        '</div>' +
+        '<div class="form-group">' +
+        '<label class="form-label" for="afNama">Nama / Model Laptop</label>' +
+        '<input type="text" class="input" id="afNama" value="' + esc(isEdit ? target.nama : '') + '" placeholder="Mis. Dell Inspiron 14 (5430)" required />' +
+        '</div>' +
+        '</div>' +
+        '<div class="form-grid-3" style="margin-top:14px;">';
+
+      db.kriteria.forEach(function (k) {
+        var curVal = isEdit && target.nilai && target.nilai[k.id] !== undefined ? target.nilai[k.id] : '';
+        html +=
+          '<div class="form-group">' +
+          '<label class="form-label" for="afVal_' + esc(k.id) + '">' +
+          esc(k.kode) + ' &middot; ' + esc(k.nama) + (k.satuan ? ' (' + esc(k.satuan) + ')' : '') +
+          '</label>' +
+          '<input type="number" step="any" min="0.01" class="input" id="afVal_' + esc(k.id) + '" data-af-crit="' + esc(k.id) + '" value="' + esc(curVal) + '" placeholder="> 0" required />' +
+          '</div>';
       });
 
-      if (errors.length > 0) {
-        errBox.innerHTML = `<strong>Masukan Bobot Ditolak:</strong><ul>${errors.map(m => `<li>${escapeHtml(m)}</li>`).join('')}</ul>`;
-        errBox.classList.remove('hidden');
-        return;
-      }
+      html +=
+        '</div>' +
+        '<div class="form-actions">' +
+        '<button type="button" class="btn" id="btnCancelAlternatifForm">Batal</button>' +
+        '<button type="submit" class="btn btn-primary">' + (isEdit ? 'Simpan Perubahan' : 'Simpan Alternatif') + '</button>' +
+        '</div>' +
+        '</form>' +
+        '</div>' +
+        '</section>';
+    }
 
-      errBox.classList.add('hidden');
-      for (const row of parsed) {
-        const existing = db.bobot.find(
-          b => b.id_pengguna === expertId && b.id_kriteria === row.id_kriteria
-        );
-        if (existing) {
-          existing.nilai_bobot = row.nilai_bobot;
-        } else {
-          db.bobot.push({
-            id_bobot: DB.nextId(db.bobot, 'id_bobot'),
-            id_pengguna: expertId,
-            id_kriteria: row.id_kriteria,
-            nilai_bobot: row.nilai_bobot
-          });
-        }
-      }
+    // Inline Specification Matrix Table
+    html +=
+      '<section class="card">' +
+      '<div class="card-header">' +
+      '<div class="card-title-group">' +
+      '<h2 class="card-title">Matriks Spesifikasi Alternatif</h2>' +
+      '<p class="card-desc">Ubah angka spesifikasi langsung pada sel tabel; setiap nilai positif otomatis tersimpan</p>' +
+      '</div>' +
+      '<span class="badge badge-neutral">' + db.alternatif.length + ' kandidat</span>' +
+      '</div>' +
+      '<div class="card-body flush"><div class="table-wrap">' +
+      '<table class="data-table"><thead><tr>' +
+      '<th>Kode</th>' +
+      '<th>Model Laptop</th>';
 
-      persist();
-      renderExpertForms();
-      showToast('Bobot kriteria berhasil disimpan.');
+    db.kriteria.forEach(function (k) {
+      html +=
+        '<th class="num">' +
+        esc(k.kode) + ' ' + esc(k.nama) +
+        (k.satuan ? '<span class="th-sub">' + esc(k.satuan) + '</span>' : '') +
+        '</th>';
     });
 
-    $('score-form').addEventListener('submit', e => {
-      e.preventDefault();
-      if (currentUser?.peran !== 'admin' && currentUser?.peran !== 'pakar') return;
+    html += '<th class="num">Aksi</th></tr></thead><tbody>';
 
-      const expertId = Number($('select-expert').value);
-      const errBox = $('score-error');
-      const errors = [];
-      const parsed = [];
+    db.alternatif.forEach(function (alt) {
+      var isDeleting = state.deletingAlternatifId === alt.id;
+      html +=
+        '<tr>' +
+        '<td><span class="code-chip">' + esc(alt.kode) + '</span></td>' +
+        '<td class="cell-primary">' + esc(alt.nama) + '</td>';
 
-      document.querySelectorAll('[data-score-cell]').forEach(input => {
-        input.classList.remove('input-invalid');
-        const idAlternatif = Number(input.dataset.altId);
-        const idKriteria = Number(input.dataset.kriteriaId);
-        const alt = db.alternatif.find(a => a.id_alternatif === idAlternatif);
-        const k = db.kriteria.find(x => x.id_kriteria === idKriteria);
-        const check = COPRASEngine.validateScore(input.value.trim());
-        if (!check.valid) {
-          input.classList.add('input-invalid');
-          errors.push(`${alt ? alt.kode : idAlternatif} / ${k ? k.kode : idKriteria}: ${check.message}`);
-        } else {
-          parsed.push({ id_alternatif: idAlternatif, id_kriteria: idKriteria, nilai: check.value });
-        }
+      db.kriteria.forEach(function (k) {
+        var val = alt.nilai && alt.nilai[k.id] !== undefined ? alt.nilai[k.id] : '';
+        html +=
+          '<td class="num">' +
+          '<input type="number" step="any" min="0.01" class="input input-inline" data-inline-alt="' + esc(alt.id) + '" data-inline-crit="' + esc(k.id) + '" value="' + esc(val) + '" aria-label="' + esc(alt.kode + ' ' + k.nama) + '" />' +
+          '</td>';
       });
 
-      if (errors.length > 0) {
-        errBox.innerHTML = `<strong>Masukan Nilai Alternatif Ditolak:</strong><ul>${errors.slice(0, 8).map(m => `<li>${escapeHtml(m)}</li>`).join('')}${errors.length > 8 ? `<li>... dan ${errors.length - 8} kesalahan lainnya.</li>` : ''}</ul>`;
-        errBox.classList.remove('hidden');
-        return;
+      html += '<td class="num"><div class="row-actions">';
+      if (isDeleting) {
+        html +=
+          '<button type="button" class="btn btn-xs btn-danger-soft" data-confirm-del-a="' + esc(alt.id) + '">Hapus</button>' +
+          '<button type="button" class="btn btn-xs" data-cancel-del-a="1">Batal</button>';
+      } else {
+        html +=
+          '<button type="button" class="btn btn-xs" data-edit-a="' + esc(alt.id) + '">Ubah</button>' +
+          '<button type="button" class="btn btn-xs btn-ghost" data-ask-del-a="' + esc(alt.id) + '">Hapus</button>';
       }
+      html += '</div></td></tr>';
+    });
 
-      errBox.classList.add('hidden');
-      for (const row of parsed) {
-        const existing = db.penilaian.find(
-          p =>
-            p.id_pengguna === expertId &&
-            p.id_alternatif === row.id_alternatif &&
-            p.id_kriteria === row.id_kriteria
-        );
-        if (existing) {
-          existing.nilai = row.nilai;
-        } else {
-          db.penilaian.push({
-            id_penilaian: DB.nextId(db.penilaian, 'id_penilaian'),
-            id_pengguna: expertId,
-            id_alternatif: row.id_alternatif,
-            id_kriteria: row.id_kriteria,
-            nilai: row.nilai
-          });
+    html += '</tbody></table></div></div></section>';
+
+    return html;
+  }
+
+  function bindAlternatifEvents() {
+    var addBtn = document.getElementById('btnAddAlternatif');
+    if (addBtn) {
+      addBtn.addEventListener('click', function () {
+        state.alternatifFormMode = 'add';
+        state.editingAlternatifId = null;
+        state.alternatifError = '';
+        state.alternatifSuccess = '';
+        render();
+      });
+    }
+
+    var cancelBtn = document.getElementById('btnCancelAlternatifForm');
+    if (cancelBtn) {
+      cancelBtn.addEventListener('click', function () {
+        state.alternatifFormMode = null;
+        state.editingAlternatifId = null;
+        state.alternatifError = '';
+        render();
+      });
+    }
+
+    var form = document.getElementById('alternatifForm');
+    if (form) {
+      form.addEventListener('submit', function (e) {
+        e.preventDefault();
+        handleAlternatifSubmit();
+      });
+    }
+
+    // Inline matrix editing
+    document.querySelectorAll('input[data-inline-alt]').forEach(function (inp) {
+      inp.addEventListener('input', function () {
+        var altId = inp.getAttribute('data-inline-alt');
+        var critId = inp.getAttribute('data-inline-crit');
+        var raw = inp.value.trim();
+        var num = Number(raw);
+        var errBox = document.getElementById('alternatifErrorBox');
+
+        if (raw === '' || !Number.isFinite(num) || num <= 0) {
+          inp.classList.add('input-invalid');
+          if (errBox) {
+            errBox.style.display = 'flex';
+            errBox.querySelector('span').textContent = 'Nilai spesifikasi pada matriks keputusan harus angka positif (> 0).';
+          }
+          return;
         }
-      }
 
-      persist();
-      renderExpertForms();
-      showToast('Matriks penilaian alternatif berhasil disimpan.');
+        inp.classList.remove('input-invalid');
+        if (errBox) {
+          errBox.style.display = 'none';
+        }
+
+        var alt = state.db.alternatif.find(function (a) { return a.id === altId; });
+        if (alt) {
+          if (!alt.nilai) alt.nilai = {};
+          alt.nilai[critId] = num;
+          window.SPKData.saveData(state.db);
+        }
+      });
+    });
+
+    document.querySelectorAll('button[data-edit-a]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        state.alternatifFormMode = 'edit';
+        state.editingAlternatifId = btn.getAttribute('data-edit-a');
+        state.deletingAlternatifId = null;
+        state.alternatifError = '';
+        state.alternatifSuccess = '';
+        render();
+      });
+    });
+
+    document.querySelectorAll('button[data-ask-del-a]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        if (state.db.alternatif.length <= 1) {
+          state.alternatifError = 'Minimal harus terdapat 1 alternatif laptop.';
+          state.alternatifSuccess = '';
+          render();
+          return;
+        }
+        state.deletingAlternatifId = btn.getAttribute('data-ask-del-a');
+        state.alternatifError = '';
+        render();
+      });
+    });
+
+    document.querySelectorAll('button[data-cancel-del-a]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        state.deletingAlternatifId = null;
+        render();
+      });
+    });
+
+    document.querySelectorAll('button[data-confirm-del-a]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var delId = btn.getAttribute('data-confirm-del-a');
+        if (state.db.alternatif.length <= 1) {
+          state.alternatifError = 'Minimal harus terdapat 1 alternatif laptop.';
+          render();
+          return;
+        }
+        state.db.alternatif = state.db.alternatif.filter(function (a) { return a.id !== delId; });
+        window.SPKData.saveData(state.db);
+        state.deletingAlternatifId = null;
+        state.alternatifSuccess = 'Alternatif ' + delId + ' berhasil dihapus.';
+        render();
+      });
     });
   }
 
-  function renderPenilaianPage() {
-    const pakarList = db.pengguna.filter(u => u.peran === 'pakar');
-    const select = $('select-expert');
+  function handleAlternatifSubmit() {
+    var kode = (document.getElementById('afKode').value || '').trim().toUpperCase();
+    var nama = (document.getElementById('afNama').value || '').trim();
 
-    if (pakarList.length === 0) {
-      select.innerHTML = '<option value="">Belum ada akun Pakar</option>';
-      $('weight-table-wrap').innerHTML = '<div class="alert alert-warning">Tambahkan minimal satu akun berperan Pakar pada menu Manajemen Pengguna.</div>';
-      $('score-matrix-wrap').innerHTML = '';
-      $('aggregated-preview-wrap').innerHTML = '';
+    function showAlternatifInlineError(msg) {
+      state.alternatifError = msg;
+      var errBox = document.getElementById('alternatifErrorBox');
+      if (errBox) {
+        errBox.style.display = 'flex';
+        var sp = errBox.querySelector('span');
+        if (sp) sp.textContent = msg;
+        else errBox.textContent = msg;
+      } else {
+        render();
+      }
+    }
+
+    if (!kode) {
+      showAlternatifInlineError('Kode alternatif wajib diisi.');
+      return;
+    }
+    if (!nama) {
+      showAlternatifInlineError('Nama / model laptop wajib diisi.');
       return;
     }
 
-    const prevVal = select.value;
-    select.innerHTML = pakarList
-      .map(p => `<option value="${p.id_pengguna}">${escapeHtml(p.nama)} (${escapeHtml(p.username)})</option>`)
-      .join('');
-
-    if (currentUser?.peran === 'pakar') {
-      select.value = String(currentUser.id_pengguna);
-      select.disabled = true;
-    } else {
-      select.disabled = false;
-      if (pakarList.some(p => String(p.id_pengguna) === prevVal)) {
-        select.value = prevVal;
+    var nilai = {};
+    for (var i = 0; i < state.db.kriteria.length; i++) {
+      var k = state.db.kriteria[i];
+      var inp = document.getElementById('afVal_' + k.id);
+      var raw = inp ? inp.value.trim() : '';
+      var num = Number(raw);
+      if (raw === '' || !Number.isFinite(num) || num <= 0) {
+        showAlternatifInlineError('Nilai ' + k.kode + ' (' + k.nama + ') harus berupa angka positif (> 0).');
+        return;
       }
+      nilai[k.id] = num;
     }
 
-    renderExpertForms();
-  }
-
-  function renderExpertForms() {
-    const expertId = Number($('select-expert').value);
-    const editable =
-      currentUser?.peran === 'admin' ||
-      (currentUser?.peran === 'pakar' && currentUser.id_pengguna === expertId);
-
-    $('weight-error').classList.add('hidden');
-    $('score-error').classList.add('hidden');
-
-    const expertWeights = db.kriteria.map(k => {
-      const found = db.bobot.find(b => b.id_pengguna === expertId && b.id_kriteria === k.id_kriteria);
-      return { k, val: found ? found.nilai_bobot : '' };
-    });
-    const sumW = expertWeights.reduce((s, item) => s + (Number(item.val) || 0), 0);
-
-    $('weight-table-wrap').innerHTML = `
-      <table class="table">
-        <thead>
-          <tr>
-            <th style="width:70px;">Kode</th>
-            <th>Kriteria</th>
-            <th style="width:105px;">Atribut</th>
-            <th class="num" style="width:130px;">Bobot (10 – 100)</th>
-            <th class="num" style="width:140px;">Normalisasi (W<sub>j</sub>)</th>
-          </tr>
-        </thead>
-        <tbody>
-          ${expertWeights.map(({ k, val }) => {
-            const wn = val !== '' && sumW > 0 ? Number(val) / sumW : null;
-            return `
-              <tr>
-                <td><span class="code-pill">${escapeHtml(k.kode)}</span></td>
-                <td><strong>${escapeHtml(k.nama)}</strong></td>
-                <td><span class="badge ${k.atribut === 'manfaat' ? 'badge-benefit' : 'badge-cost'}">${k.atribut === 'manfaat' ? 'Manfaat' : 'Biaya'}</span></td>
-                <td class="num">
-                  ${editable
-                    ? `<input type="number" class="input-table-num" data-weight-kriteria="${k.id_kriteria}" value="${val}" step="any" placeholder="10-100">`
-                    : `<span>${val !== '' ? fmt(val, 2) : '-'}</span>`
-                  }
-                </td>
-                <td class="num">${wn !== null ? fmt(wn, 3) : '-'}</td>
-              </tr>
-            `;
-          }).join('')}
-        </tbody>
-        <tfoot>
-          <tr>
-            <td colspan="3">Jumlah</td>
-            <td class="num">${fmt(sumW, 2)}</td>
-            <td class="num">${sumW > 0 ? '1,000' : '-'}</td>
-          </tr>
-        </tfoot>
-      </table>
-    `;
-
-    $('score-matrix-wrap').innerHTML = `
-      <table class="table">
-        <thead>
-          <tr>
-            <th>Alternatif</th>
-            ${db.kriteria.map(k => `<th class="num">${escapeHtml(k.kode)}<br><span class="text-muted">${k.atribut === 'manfaat' ? 'Manfaat' : 'Biaya'}</span></th>`).join('')}
-          </tr>
-        </thead>
-        <tbody>
-          ${db.alternatif.map(alt => `
-            <tr>
-              <td><span class="code-pill">${escapeHtml(alt.kode)}</span> <strong>${escapeHtml(alt.nama)}</strong></td>
-              ${db.kriteria.map(k => {
-                const found = db.penilaian.find(
-                  p => p.id_pengguna === expertId && p.id_alternatif === alt.id_alternatif && p.id_kriteria === k.id_kriteria
-                );
-                const val = found ? found.nilai : '';
-                return `
-                  <td class="num">
-                    ${editable
-                      ? `<input type="number" class="input-table-num" data-score-cell="1" data-alt-id="${alt.id_alternatif}" data-kriteria-id="${k.id_kriteria}" value="${val}" step="any" placeholder="1-5">`
-                      : `<span>${val !== '' ? fmt(val, 2) : '-'}</span>`
-                    }
-                  </td>
-                `;
-              }).join('')}
-            </tr>
-          `).join('')}
-        </tbody>
-      </table>
-    `;
-
-    const agg = COPRASEngine.aggregateExpertInputs(db, db.alternatif);
-    $('aggregated-preview-wrap').innerHTML = `
-      <table class="table">
-        <thead>
-          <tr>
-            <th>Alternatif (Rata-Rata ${agg.pakarCount} Pakar)</th>
-            ${db.kriteria.map(k => `<th class="num">${escapeHtml(k.kode)}<br><span class="text-muted">w=${agg.aggregatedWeights[k.id_kriteria] !== null ? fmt(agg.aggregatedWeights[k.id_kriteria], 1) : '?'}</span></th>`).join('')}
-          </tr>
-        </thead>
-        <tbody>
-          ${db.alternatif.map(alt => `
-            <tr>
-              <td><span class="code-pill">${escapeHtml(alt.kode)}</span> ${escapeHtml(alt.nama)}</td>
-              ${db.kriteria.map(k => {
-                const v = agg.aggregatedMatrix[alt.id_alternatif]?.[k.id_kriteria];
-                return `<td class="num">${v !== null && v !== undefined ? fmt(v, 2) : '<span class="badge badge-danger">Kosong</span>'}</td>`;
-              }).join('')}
-            </tr>
-          `).join('')}
-        </tbody>
-      </table>
-    `;
-  }
-
-  /* ---------- PAGE: MANAJEMEN PENGGUNA ---------- */
-  function initPenggunaEvents() {
-    $('btn-add-pengguna').addEventListener('click', () => openPenggunaForm());
-    $('btn-cancel-pengguna').addEventListener('click', () => $('pengguna-form-panel').classList.add('hidden'));
-
-    $('pengguna-form').addEventListener('submit', e => {
-      e.preventDefault();
-      if (currentUser?.peran !== 'admin') return;
-      const id = $('pengguna-id').value;
-      const nama = $('pengguna-nama').value.trim();
-      const username = $('pengguna-username').value.trim();
-      const password = $('pengguna-password').value;
-      const peran = $('pengguna-peran').value;
-      const errBox = $('pengguna-form-error');
-
-      if (!nama || !username || !password) {
-        errBox.textContent = 'Nama, username, dan kata sandi wajib diisi.';
-        errBox.classList.remove('hidden');
+    if (state.alternatifFormMode === 'add') {
+      var exists = state.db.alternatif.some(function (a) {
+        return a.id.toUpperCase() === kode || a.kode.toUpperCase() === kode;
+      });
+      if (exists) {
+        showAlternatifInlineError('Kode alternatif "' + kode + '" sudah digunakan.');
         return;
       }
 
-      const duplicate = db.pengguna.find(
-        u => u.username.toLowerCase() === username.toLowerCase() && String(u.id_pengguna) !== String(id)
-      );
-      if (duplicate) {
-        errBox.textContent = `Username "${username}" sudah digunakan.`;
-        errBox.classList.remove('hidden');
-        return;
+      state.db.alternatif.push({
+        id: kode,
+        kode: kode,
+        nama: nama,
+        nilai: nilai
+      });
+      window.SPKData.saveData(state.db);
+      state.alternatifFormMode = null;
+      state.alternatifError = '';
+      state.alternatifSuccess = 'Alternatif ' + kode + ' (' + nama + ') berhasil ditambahkan.';
+      render();
+    } else {
+      var target = state.db.alternatif.find(function (a) { return a.id === state.editingAlternatifId; });
+      if (target) {
+        target.nama = nama;
+        target.nilai = nilai;
+        window.SPKData.saveData(state.db);
       }
+      state.alternatifFormMode = null;
+      state.editingAlternatifId = null;
+      state.alternatifError = '';
+      state.alternatifSuccess = 'Perubahan alternatif ' + kode + ' berhasil disimpan.';
+      render();
+    }
+  }
 
-      errBox.classList.add('hidden');
-      if (id) {
-        const target = db.pengguna.find(u => String(u.id_pengguna) === String(id));
-        if (target) {
-          target.nama = nama;
-          target.username = username;
-          target.password = password;
-          target.peran = peran;
-        }
-        showToast(`Akun ${username} berhasil diperbarui.`);
-      } else {
-        db.pengguna.push({
-          id_pengguna: DB.nextId(db.pengguna, 'id_pengguna'),
-          nama,
-          username,
-          password,
-          peran
+  /* ---------- Main Render Orchestrator ---------- */
+
+  function render() {
+    var root = document.getElementById('appRoot');
+    if (!root) return;
+
+    if (state.activeView === 'ringkasan') {
+      root.innerHTML = renderRingkasan();
+      bindCommonNavButtons(root);
+      var dismissBtn = document.getElementById('dismissGlobalNotice');
+      if (dismissBtn) {
+        dismissBtn.addEventListener('click', function () {
+          state.globalNotice = '';
+          render();
         });
-        showToast(`Akun ${username} berhasil ditambahkan.`);
       }
-
-      persist();
-      $('pengguna-form-panel').classList.add('hidden');
-      renderPenggunaPage();
-    });
+    } else if (state.activeView === 'perhitungan') {
+      root.innerHTML = renderPerhitunganShell();
+      renderFilterBar();
+      renderCoprasResults();
+      var printBtn = document.getElementById('btnPrintReport');
+      if (printBtn) {
+        printBtn.addEventListener('click', function () {
+          window.print();
+        });
+      }
+    } else if (state.activeView === 'kriteria') {
+      root.innerHTML = renderKriteriaView();
+      bindKriteriaEvents();
+    } else if (state.activeView === 'alternatif') {
+      root.innerHTML = renderAlternatifView();
+      bindAlternatifEvents();
+    }
   }
 
-  function openPenggunaForm(item = null) {
-    $('pengguna-form-error').classList.add('hidden');
-    $('pengguna-form-title').textContent = item ? `Ubah Akun (${item.username})` : 'Tambah Akun Baru';
-    $('pengguna-id').value = item ? item.id_pengguna : '';
-    $('pengguna-nama').value = item ? item.nama : '';
-    $('pengguna-username').value = item ? item.username : '';
-    $('pengguna-password').value = item ? item.password : '';
-    $('pengguna-peran').value = item ? item.peran : 'pakar';
-    $('pengguna-form-panel').classList.remove('hidden');
-    $('pengguna-nama').focus();
-  }
-
-  function renderPenggunaPage() {
-    $('pengguna-table-wrap').innerHTML = `
-      <table class="table">
-        <thead>
-          <tr>
-            <th>Nama Lengkap</th>
-            <th style="width:140px;">Username</th>
-            <th style="width:155px;">Peran Hak Akses</th>
-            <th style="width:160px;">Aksi</th>
-          </tr>
-        </thead>
-        <tbody>
-          ${db.pengguna.map(u => `
-            <tr>
-              <td><strong>${escapeHtml(u.nama)}</strong></td>
-              <td><span class="code-pill">${escapeHtml(u.username)}</span></td>
-              <td><span class="badge ${u.peran === 'admin' ? 'badge-accent' : u.peran === 'pakar' ? 'badge-benefit' : 'badge-neutral'}">${roleLabel(u.peran)}</span></td>
-              <td>
-                <div class="btn-group">
-                  <button type="button" class="btn btn-secondary btn-sm" data-edit-user="${u.id_pengguna}">Ubah</button>
-                  ${u.id_pengguna !== currentUser?.id_pengguna
-                    ? `<button type="button" class="btn btn-danger-outline btn-sm" data-del-user="${u.id_pengguna}">Hapus</button>`
-                    : `<span class="helper-note">(Sesi Aktif)</span>`
-                  }
-                </div>
-              </td>
-            </tr>
-          `).join('')}
-        </tbody>
-      </table>
-    `;
-
-    document.querySelectorAll('[data-edit-user]').forEach(btn => {
-      btn.addEventListener('click', () => {
-        const item = db.pengguna.find(u => String(u.id_pengguna) === btn.dataset.editUser);
-        if (item) openPenggunaForm(item);
-      });
-    });
-
-    document.querySelectorAll('[data-del-user]').forEach(btn => {
-      btn.addEventListener('click', () => {
-        const id = Number(btn.dataset.delUser);
-        const item = db.pengguna.find(u => u.id_pengguna === id);
-        if (!item) return;
-        if (!confirm(`Hapus akun ${item.nama} (${item.username})?`)) return;
-        db.pengguna = db.pengguna.filter(u => u.id_pengguna !== id);
-        db.bobot = db.bobot.filter(b => b.id_pengguna !== id);
-        db.penilaian = db.penilaian.filter(p => p.id_pengguna !== id);
-        persist();
-        renderPenggunaPage();
-        showToast(`Akun ${item.username} dihapus.`);
+  function bindCommonNavButtons(scope) {
+    scope.querySelectorAll('[data-go-view]').forEach(function (el) {
+      el.addEventListener('click', function () {
+        setView(el.getAttribute('data-go-view'), true);
       });
     });
   }
 
-  /* ---------- Bootstrap ---------- */
+  /* ---------- Initialization ---------- */
+
   function init() {
-    initSession();
-    initNavigation();
-    initPerhitunganEvents();
-    initKriteriaEvents();
-    initAlternatifEvents();
-    initAturanEvents();
-    initPenilaianEvents();
-    initPenggunaEvents();
+    document.querySelectorAll('#sidebarNav .nav-item[data-view]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        setView(btn.getAttribute('data-view'), true);
+      });
+    });
 
-    // Buka halaman Ringkasan / Informasi Umum terlebih dahulu sebelum ke Perhitungan COPRAS
-    navigateTo('dashboard');
+    var mobileBtn = document.getElementById('mobileMenuBtn');
+    var sidebar = document.getElementById('sidebar');
+    var backdrop = document.getElementById('sidebarBackdrop');
+
+    if (mobileBtn && sidebar && backdrop) {
+      mobileBtn.addEventListener('click', function () {
+        sidebar.classList.toggle('is-open');
+        backdrop.classList.toggle('is-open');
+      });
+      backdrop.addEventListener('click', closeMobileSidebar);
+    }
+
+    window.addEventListener('hashchange', function () {
+      var hashView = getViewFromHash();
+      if (hashView !== state.activeView) {
+        setView(hashView, false);
+      }
+    });
+
+    renderResetControl();
+    var initialView = getViewFromHash();
+    setView(initialView, false);
   }
 
-  document.addEventListener('DOMContentLoaded', init);
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', init);
+  } else {
+    init();
+  }
 })();

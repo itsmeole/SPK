@@ -1,151 +1,235 @@
 <!DOCTYPE html>
 <html lang="id">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="description" content="Dokumentasi Sistem dan Perhitungan Step-by-Step Metode COPRAS — SPK Pemilihan Laptop Mahasiswa">
-  <title>Dokumentasi (/docs) — Laptop COPRAS</title>
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23071e14'/%3E%3Cpath d='M16 6L23 16H18.5L22 23H10L13.5 16H9L16 6Z' fill='%2384cc16'/%3E%3Crect x='14.5' y='23' width='3' height='4' fill='%2384cc16'/%3E%3C/svg%3E">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="../css/style.css">
-  <style>
-    .docs-list { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 8px; }
-    .docs-formula { background: var(--bg-subtle); border: 1px solid var(--border); border-left: 3px solid var(--forest-700); border-radius: 8px; padding: 12px 16px; font-family: var(--font-mono); font-size: 13px; margin: 12px 0; overflow-x: auto; }
-    .docs-step-badge { display: inline-block; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--forest-700); background: var(--success-bg); padding: 3px 8px; border-radius: 5px; margin-bottom: 6px; }
-  </style>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dokumentasi — SPK Pemilihan Laptop Mahasiswa (COPRAS)</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230071e3'/%3E%3Crect x='7' y='8' width='18' height='12' rx='2' fill='none' stroke='%23ffffff' stroke-width='2'/%3E%3Cpath d='M5 23h22' stroke='%23ffffff' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="../css/style.css" />
 </head>
 <body>
-  <div class="app-shell">
-    <aside class="sidebar no-print" aria-label="Navigasi Dokumentasi">
-      <div class="sidebar-brand">
+  <div class="docs-shell">
+    <header class="docs-topbar no-print">
+      <div style="display:flex;align-items:center;gap:10px;">
         <div class="brand-mark" aria-hidden="true">
-          <svg viewBox="0 0 28 28" width="22" height="22" fill="none">
-            <path d="M14 3L21.5 13H17L21 20.5H7L11 13H6.5L14 3Z" fill="#84cc16"/>
-            <rect x="12.5" y="20.5" width="3" height="4.5" rx="1" fill="#84cc16"/>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="4" width="18" height="12" rx="2"></rect>
+            <path d="M2 20h20"></path>
           </svg>
         </div>
-        <div class="brand-text">
-          <strong>Laptop SPK</strong>
-          <span>Dokumentasi (/docs)</span>
+        <div>
+          <div class="brand-title">Dokumentasi Metode COPRAS</div>
+          <div class="brand-sub">SPK Pemilihan Laptop Mahasiswa</div>
         </div>
       </div>
+      <a href="../index.html" class="btn btn-primary btn-sm">&larr; Kembali ke Aplikasi</a>
+    </header>
 
-      <nav class="sidebar-nav">
-        <div class="nav-group-label">Daftar Isi</div>
-        <a href="#panduan" class="nav-item active"><span>1. Cara Menggunakan</span></a>
-        <a href="#langkah-1" class="nav-item"><span>2. Langkah 1: Matriks Awal</span></a>
-        <a href="#langkah-2" class="nav-item"><span>3. Langkah 2: Normalisasi</span></a>
-        <a href="#langkah-3" class="nav-item"><span>4. Langkah 3: Terbobot</span></a>
-        <a href="#langkah-4" class="nav-item"><span>5. Langkah 4–5: S+, S-, Qi</span></a>
-        <a href="#langkah-6" class="nav-item"><span>6. Langkah 6: Utilitas Ui</span></a>
-        <div class="nav-group-label">Aplikasi</div>
-        <a href="../index.html" class="nav-item"><span>&larr; Kembali ke Sistem</span></a>
-      </nav>
-    </aside>
-
-    <div class="workspace">
-      <header class="topbar no-print">
-        <div class="topbar-left">
-          <div>
-            <div class="breadcrumb">Dokumentasi / Panduan &amp; Perhitungan COPRAS</div>
-            <h1 class="page-title">Dokumentasi SPK Pemilihan Laptop Mahasiswa</h1>
-            <p class="page-subtitle">Perhitungan step-by-step metode COPRAS sesuai studi kasus Excel</p>
-          </div>
-        </div>
-      </header>
-
-      <main class="content-area">
-        <article id="panduan" class="card">
-          <div class="card-header"><h2>1. Cara Menggunakan Sistem</h2></div>
-          <div class="card-body">
-            <ol class="docs-list">
-              <li><strong>Pilih Batas Anggaran &amp; RAM:</strong> Gunakan kondisi bawaan (<em>Maksimal Rp10 Juta, RAM Minimal 8 GB</em>) untuk mengevaluasi keempat alternatif (Laptop A–D), atau pilih preset <em>Hemat (Maks 8 Jt)</em> / <em>RAM Minimal 16 GB</em>.</li>
-              <li><strong>Proses COPRAS:</strong> Klik <strong>Hitung COPRAS</strong> untuk melihat Rekomendasi Utama, tabel rincian langkah 1–6, dan uji sensitivitas ±10%.</li>
-              <li><strong>Cetak Laporan:</strong> Klik <strong>Cetak</strong> untuk mencetak laporan resmi berformat Times New Roman.</li>
-            </ol>
-          </div>
-        </article>
-
-        <article id="langkah-1" class="card">
-          <div class="card-header"><h2>2. Langkah 1 — Kriteria, Bobot &amp; Matriks Keputusan Awal</h2></div>
-          <div class="card-body">
-            <span class="docs-step-badge">Data Awal</span>
-            <p>Bobot kriteria: <strong>C1</strong> Harga (Cost, 0,30), <strong>C2</strong> RAM (Benefit, 0,25), <strong>C3</strong> SSD (Benefit, 0,20), <strong>C4</strong> Baterai (Benefit, 0,15), <strong>C5</strong> Berat (Cost, 0,10). Total = 1,00.</p>
-            <div class="table-wrap" style="margin-top:10px;">
-              <table class="table table-compact">
-                <thead>
-                  <tr><th>Alternatif</th><th class="num">C1 Harga (jt)</th><th class="num">C2 RAM (GB)</th><th class="num">C3 SSD (GB)</th><th class="num">C4 Baterai (jam)</th><th class="num">C5 Berat (kg)</th></tr>
-                </thead>
-                <tbody>
-                  <tr><td><strong>A1 - Laptop A</strong></td><td class="num">7</td><td class="num">8</td><td class="num">512</td><td class="num">8</td><td class="num">1,6</td></tr>
-                  <tr><td><strong>A2 - Laptop B</strong></td><td class="num">9</td><td class="num">16</td><td class="num">512</td><td class="num">7</td><td class="num">1,8</td></tr>
-                  <tr><td><strong>A3 - Laptop C</strong></td><td class="num">6</td><td class="num">8</td><td class="num">256</td><td class="num">10</td><td class="num">1,4</td></tr>
-                  <tr><td><strong>A4 - Laptop D</strong></td><td class="num">10</td><td class="num">16</td><td class="num">1024</td><td class="num">9</td><td class="num">1,5</td></tr>
-                  <tr><td><strong>Jumlah Kolom</strong></td><td class="num"><strong>32</strong></td><td class="num"><strong>48</strong></td><td class="num"><strong>2304</strong></td><td class="num"><strong>34</strong></td><td class="num"><strong>6,3</strong></td></tr>
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </article>
-
-        <article id="langkah-2" class="card">
-          <div class="card-header"><h2>3. Langkah 2 — Normalisasi Matriks (r<sub>ij</sub> = x<sub>ij</sub> / &Sigma;x<sub>ij</sub>)</h2></div>
-          <div class="card-body">
-            <div class="docs-formula">Contoh A4 (Laptop D): C1 = 10/32 = 0,3125 | C2 = 16/48 = 0,3333 | C3 = 1024/2304 = 0,4444 | C4 = 9/34 = 0,2647 | C5 = 1,5/6,3 = 0,2381</div>
-          </div>
-        </article>
-
-        <article id="langkah-3" class="card">
-          <div class="card-header"><h2>4. Langkah 3 — Matriks Ternormalisasi Terbobot (d<sub>ij</sub> = r<sub>ij</sub> &times; w<sub>j</sub>)</h2></div>
-          <div class="card-body">
-            <div class="table-wrap">
-              <table class="table table-compact">
-                <thead>
-                  <tr><th>Alternatif</th><th class="num">C1 (0,30)</th><th class="num">C2 (0,25)</th><th class="num">C3 (0,20)</th><th class="num">C4 (0,15)</th><th class="num">C5 (0,10)</th></tr>
-                </thead>
-                <tbody>
-                  <tr><td><strong>A1 - Laptop A</strong></td><td class="num">0,0656</td><td class="num">0,0417</td><td class="num">0,0444</td><td class="num">0,0353</td><td class="num">0,0254</td></tr>
-                  <tr><td><strong>A2 - Laptop B</strong></td><td class="num">0,0844</td><td class="num">0,0833</td><td class="num">0,0444</td><td class="num">0,0309</td><td class="num">0,0286</td></tr>
-                  <tr><td><strong>A3 - Laptop C</strong></td><td class="num">0,0563</td><td class="num">0,0417</td><td class="num">0,0222</td><td class="num">0,0441</td><td class="num">0,0222</td></tr>
-                  <tr><td><strong>A4 - Laptop D</strong></td><td class="num">0,0938</td><td class="num">0,0833</td><td class="num">0,0889</td><td class="num">0,0397</td><td class="num">0,0238</td></tr>
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </article>
-
-        <article id="langkah-4" class="card">
-          <div class="card-header"><h2>5. Langkah 4 &amp; 5 — Perhitungan S<sub>+</sub>, S<sub>-</sub>, dan Q<sub>i</sub></h2></div>
-          <div class="card-body">
-            <div class="docs-formula">
-S_+ = d(C2) + d(C3) + d(C4)  |  S_- = d(C1) + d(C5)  |  Total S_- = 0,4000  |  S_-min = 0,0785  |  Total (S_-min / S_-) = 3,2244<br>
-Q_i = S_+i + (S_-min × Total S_-) / (S_-i × Total rasio)
-            </div>
-          </div>
-        </article>
-
-        <article id="langkah-6" class="card">
-          <div class="card-header"><h2>6. Langkah 6 — Utilitas Kuantitatif (U<sub>i</sub>) &amp; Peringkat Akhir</h2></div>
-          <div class="card-body">
-            <div class="table-wrap">
-              <table class="table table-compact">
-                <thead>
-                  <tr><th>Peringkat</th><th>Kode</th><th>Alternatif</th><th class="num">S<sub>+i</sub></th><th class="num">S<sub>-i</sub></th><th class="num">Q<sub>i</sub></th><th class="num">U<sub>i</sub> (%)</th></tr>
-                </thead>
-                <tbody>
-                  <tr class="rank-1-row"><td><span class="badge badge-accent">Ke-1</span></td><td><span class="code-pill">A4</span></td><td><strong>Laptop D</strong></td><td class="num">0,2119</td><td class="num">0,1176</td><td class="num">0,2947</td><td class="num"><strong>100,00%</strong></td></tr>
-                  <tr><td><span class="badge badge-neutral">Ke-2</span></td><td><span class="code-pill">A2</span></td><td>Laptop B</td><td class="num">0,1587</td><td class="num">0,1129</td><td class="num">0,2448</td><td class="num">83,07%</td></tr>
-                  <tr><td><span class="badge badge-neutral">Ke-3</span></td><td><span class="code-pill">A3</span></td><td>Laptop C</td><td class="num">0,1080</td><td class="num">0,0785</td><td class="num">0,2321</td><td class="num">78,74%</td></tr>
-                  <tr><td><span class="badge badge-neutral">Ke-4</span></td><td><span class="code-pill">A1</span></td><td>Laptop A</td><td class="num">0,1214</td><td class="num">0,0910</td><td class="num">0,2284</td><td class="num">77,48%</td></tr>
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </article>
-      </main>
+    <div class="page-header">
+      <div>
+        <h1 class="page-title">Panduan &amp; Referensi Matematis COPRAS</h1>
+        <p class="page-subtitle">Complex Proportional Assessment sesuai dataset kanonis <em>SPK COPRAS Pemilihan Laptop.xlsx</em></p>
+      </div>
     </div>
+
+    <section class="card">
+      <div class="card-header">
+        <div class="card-title-group">
+          <h2 class="card-title">1. Ringkasan Metode COPRAS</h2>
+          <p class="card-desc">Evaluasi proporsional bertahap untuk kriteria Manfaat dan Biaya</p>
+        </div>
+      </div>
+      <div class="card-body">
+        <p style="margin-top:0;">
+          <strong>COPRAS (Complex Proportional Assessment)</strong> membandingkan setiap alternatif laptop secara langsung terhadap bobot kriteria yang bersifat <strong>Manfaat</strong> (semakin besar semakin baik: RAM, SSD, Baterai) maupun <strong>Biaya</strong> (semakin kecil semakin baik: Harga, Berat).
+        </p>
+        <p style="margin-bottom:0;">
+          Keunggulan utama COPRAS terletak pada normalisasi proporsional linier tanpa membalik kriteria biaya, lalu memisahkan kontribusi manfaat (<em>S<sub>+i</sub></em>) dan biaya (<em>S<sub>&minus;i</sub></em>) secara eksplisit ke dalam nilai signifikansi relatif (<em>Q<sub>i</sub></em>) dan tingkat utilitas kuantitatif (<em>U<sub>i</sub></em>).
+        </p>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-header">
+        <div class="card-title-group">
+          <h2 class="card-title">2. Rumus 6 Langkah COPRAS</h2>
+          <p class="card-desc">Urutan formulasi matematis yang dijalankan pada mesin kalkulasi aplikasi</p>
+        </div>
+      </div>
+      <div class="card-body">
+        <div class="formula-box">
+Normalisasi Bobot : w_j   = bobot_j / &Sigma;(bobot_j)   sehingga &Sigma;w_j = 1,000<br />
+Langkah 1         : x_ij  = matriks keputusan (alternatif layak &times; kriteria) dan &Sigma;x_ij per kolom<br />
+Langkah 2         : r_ij  = x_ij / &Sigma;(x_ij)       (normalisasi proporsional; biaya tidak dibalik)<br />
+Langkah 3         : d_ij  = r_ij &times; w_j              (matriks normalisasi terbobot)<br />
+Langkah 4         : S_+i  = &Sigma; d_ij (kriteria manfaat),   S_-i = &Sigma; d_ij (kriteria biaya)<br />
+Langkah 5         : Q_i   = S_+i + (S_-min &times; &Sigma;S_-) / (S_-i &times; &Sigma;(S_-min / S_-i))<br />
+Langkah 6         : U_i   = (Q_i / Q_max) &times; 100%    (peringkat diurutkan dari Q_i tertinggi)
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-header">
+        <div class="card-title-group">
+          <h2 class="card-title">3. Contoh Perhitungan Kanonis (Dataset Excel)</h2>
+          <p class="card-desc">5 kriteria (total bobot 100 &rarr; 1,000) dan 4 alternatif laptop mahasiswa</p>
+        </div>
+      </div>
+      <div class="card-body flush">
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Kode</th>
+                <th>Model Laptop</th>
+                <th class="num">C1 Harga<span class="th-sub">juta Rp (Biaya · 0,300)</span></th>
+                <th class="num">C2 RAM<span class="th-sub">GB (Manfaat · 0,250)</span></th>
+                <th class="num">C3 SSD<span class="th-sub">GB (Manfaat · 0,200)</span></th>
+                <th class="num">C4 Baterai<span class="th-sub">jam (Manfaat · 0,150)</span></th>
+                <th class="num">C5 Berat<span class="th-sub">kg (Biaya · 0,100)</span></th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><span class="code-chip">A1</span></td>
+                <td class="cell-primary">ASUS Vivobook Go 14 (E1404FA)</td>
+                <td class="num mono-num">7</td>
+                <td class="num mono-num">8</td>
+                <td class="num mono-num">512</td>
+                <td class="num mono-num">8</td>
+                <td class="num mono-num">1,6</td>
+              </tr>
+              <tr>
+                <td><span class="code-chip">A2</span></td>
+                <td class="cell-primary">Lenovo IdeaPad Slim 3i (14IAH8)</td>
+                <td class="num mono-num">9</td>
+                <td class="num mono-num">16</td>
+                <td class="num mono-num">512</td>
+                <td class="num mono-num">7</td>
+                <td class="num mono-num">1,8</td>
+              </tr>
+              <tr>
+                <td><span class="code-chip">A3</span></td>
+                <td class="cell-primary">Acer Aspire Lite 14 (AL14-31P)</td>
+                <td class="num mono-num">6</td>
+                <td class="num mono-num">8</td>
+                <td class="num mono-num">256</td>
+                <td class="num mono-num">10</td>
+                <td class="num mono-num">1,4</td>
+              </tr>
+              <tr>
+                <td><span class="code-chip">A4</span></td>
+                <td class="cell-primary">HP Pavilion 14 Plus (14-eh1000)</td>
+                <td class="num mono-num">10</td>
+                <td class="num mono-num">16</td>
+                <td class="num mono-num">1024</td>
+                <td class="num mono-num">9</td>
+                <td class="num mono-num">1,5</td>
+              </tr>
+              <tr class="row-summary">
+                <td colspan="2">Jumlah (&Sigma;x<sub>ij</sub>)</td>
+                <td class="num mono-num">32</td>
+                <td class="num mono-num">48</td>
+                <td class="num mono-num">2304</td>
+                <td class="num mono-num">34</td>
+                <td class="num mono-num">6,3</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-header">
+        <div class="card-title-group">
+          <h2 class="card-title">4. Hasil Akhir &amp; Uji Sensitivitas (&plusmn;10%)</h2>
+          <p class="card-desc">Parameter: S<sub>&minus;min</sub> = 0,0785 · &Sigma;S<sub>&minus;</sub> = 0,4000 · &Sigma;(S<sub>&minus;min</sub>/S<sub>&minus;</sub>) = 3,2244</p>
+        </div>
+      </div>
+      <div class="card-body flush">
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th class="center">Peringkat</th>
+                <th>Kode</th>
+                <th>Model Laptop</th>
+                <th class="num">S<sub>+i</sub></th>
+                <th class="num">S<sub>&minus;i</sub></th>
+                <th class="num">S<sub>&minus;min</sub> / S<sub>&minus;i</sub></th>
+                <th class="num">Q<sub>i</sub></th>
+                <th class="num">U<sub>i</sub> (%)</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr class="row-winner">
+                <td class="center mono-num"><strong>1</strong></td>
+                <td><span class="code-chip">A4</span></td>
+                <td class="cell-primary">HP Pavilion 14 Plus (14-eh1000)</td>
+                <td class="num mono-num">0,2119</td>
+                <td class="num mono-num">0,1176</td>
+                <td class="num mono-num">0,6675</td>
+                <td class="num mono-num"><strong>0,2947</strong></td>
+                <td class="num mono-num"><strong>100,00%</strong></td>
+              </tr>
+              <tr>
+                <td class="center mono-num">2</td>
+                <td><span class="code-chip">A2</span></td>
+                <td class="cell-primary">Lenovo IdeaPad Slim 3i (14IAH8)</td>
+                <td class="num mono-num">0,1587</td>
+                <td class="num mono-num">0,1129</td>
+                <td class="num mono-num">0,6948</td>
+                <td class="num mono-num">0,2448</td>
+                <td class="num mono-num">83,07%</td>
+              </tr>
+              <tr>
+                <td class="center mono-num">3</td>
+                <td><span class="code-chip">A3</span></td>
+                <td class="cell-primary">Acer Aspire Lite 14 (AL14-31P)</td>
+                <td class="num mono-num">0,1080</td>
+                <td class="num mono-num">0,0785</td>
+                <td class="num mono-num">1,0000</td>
+                <td class="num mono-num">0,2321</td>
+                <td class="num mono-num">78,74%</td>
+              </tr>
+              <tr>
+                <td class="center mono-num">4</td>
+                <td><span class="code-chip">A1</span></td>
+                <td class="cell-primary">ASUS Vivobook Go 14 (E1404FA)</td>
+                <td class="num mono-num">0,1214</td>
+                <td class="num mono-num">0,0910</td>
+                <td class="num mono-num">0,8621</td>
+                <td class="num mono-num">0,2284</td>
+                <td class="num mono-num">77,48%</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="param-strip">
+          <span class="param-item">Alternatif Terbaik:<strong>A4 — HP Pavilion 14 Plus (14-eh1000)</strong></span>
+          <span class="param-item">Stabilitas Sensitivitas &plusmn;10%:<strong>10/10 skenario tetap A4</strong></span>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-header">
+        <div class="card-title-group">
+          <h2 class="card-title">5. Panduan Kustomisasi Langsung</h2>
+          <p class="card-desc">Seluruh fitur pengelolaan kriteria, alternatif, dan penyaringan tersedia langsung tanpa autentikasi</p>
+        </div>
+      </div>
+      <div class="card-body">
+        <ul class="docs-list">
+          <li><strong>Penyaringan Kelayakan Dinamis:</strong> Pada menu <em>Perhitungan COPRAS</em>, isi batas maksimal untuk kriteria Biaya (&le;) atau batas minimal untuk kriteria Manfaat (&ge;), atau pilih preset cepat (<em>Semua</em>, <em>Hemat &le; 7 Jt</em>, <em>RAM &ge; 16 GB</em>). Status <em>Layak/Gugur</em> dan seluruh tabel 6 langkah otomatis dihitung ulang.</li>
+          <li><strong>Kelola Kriteria &amp; Bobot:</strong> Ubah bobot langsung pada tabel dengan normalisasi otomatis ke <code>1,000</code>, atau tambah kriteria baru (misalnya Garansi atau Ukuran Layar). Kriteria baru otomatis masuk ke matriks spesifikasi dan penyaringan.</li>
+          <li><strong>Kelola Alternatif &amp; Nilai:</strong> Tambah kandidat laptop baru atau ubah angka spesifikasi langsung pada sel matriks. Semua nilai divalidasi harus lebih besar dari nol (&gt; 0) dan disimpan di penyimpanan lokal peramban.</li>
+          <li><strong>Reset Default &amp; Cetak Laporan:</strong> Gunakan tombol <em>Reset Default</em> di bagian bawah bilah sisi untuk mengembalikan data kanonis Excel kapan saja, atau klik <em>Cetak Laporan</em> pada halaman Perhitungan COPRAS untuk menghasilkan laporan cetak formal Times New Roman.</li>
+        </ul>
+      </div>
+    </section>
   </div>
 </body>
 </html>

@@ -1,397 +1,424 @@
-/**
- * Mesin Perhitungan Metode COPRAS (Complex Proportional Assessment)
- * Mengikuti tahapan Zavadskas, Kaklauskas, & Šarka (1994) + Penyaringan Kondisi Lapangan
- * dan Analisis Sensitivitas ±10%.
- */
+/* ==========================================================================
+   COPRAS Engine — Complex Proportional Assessment (6 Langkah + Sensitivitas)
+   100% sesuai rumus SPK COPRAS Pemilihan Laptop.xlsx
+   ========================================================================== */
 
-const COPRASEngine = (() => {
-  /**
-   * Validasi rentang bobot kriteria: 10 sampai 100
-   */
-  function validateWeight(value) {
-    const num = Number(value);
-    if (value === '' || value === null || value === undefined || Number.isNaN(num)) {
-      return { valid: false, message: 'Bobot harus berupa angka.' };
-    }
-    if (num < 10 || num > 100) {
-      return { valid: false, message: 'Bobot kriteria harus berada pada rentang 10 sampai 100.' };
-    }
-    return { valid: true, value: num };
+(function (global) {
+  'use strict';
+
+  function formatPlainNumber(val) {
+    var n = Number(val);
+    if (!Number.isFinite(n)) return '-';
+    if (Math.abs(n - Math.round(n)) < 1e-9) return String(Math.round(n));
+    return String(Number(n.toFixed(4)));
   }
 
-  /**
-   * Validasi nilai spesifikasi alternatif (> 0)
-   */
-  function validateScore(value) {
-    const num = Number(value);
-    if (value === '' || value === null || value === undefined || Number.isNaN(num)) {
-      return { valid: false, message: 'Nilai alternatif harus berupa angka.' };
-    }
-    if (num <= 0) {
-      return { valid: false, message: 'Nilai alternatif harus lebih besar dari 0.' };
-    }
-    return { valid: true, value: num };
-  }
-
-  /**
-   * Penyaringan kondisional alternatif berdasarkan kondisi kebakaran dan tabel aturan.
-   */
-  function filterAlternatives(alternatifList, aturanList, kondisiInput) {
-    const feasible = [];
-    const excluded = [];
-
-    for (const alt of alternatifList) {
-      const rules = aturanList.filter(r => r.id_alternatif === alt.id_alternatif);
-      const failedRules = [];
-
-      for (const rule of rules) {
-        const actualValue = kondisiInput[rule.kondisi];
-        const op = rule.operator || 'eq';
-        let passed = false;
-        if (op === 'gte') {
-          passed = Number(actualValue) >= Number(rule.nilai_syarat);
-        } else if (op === 'lte') {
-          passed = Number(actualValue) <= Number(rule.nilai_syarat);
-        } else {
-          passed = actualValue === rule.nilai_syarat;
-        }
-        if (!passed) {
-          failedRules.push({
-            kondisi: rule.kondisi,
-            operator: op,
-            expected: rule.nilai_syarat,
-            actual: actualValue
-          });
-        }
+  function normalizeWeights(kriteria) {
+    var totalBobot = 0;
+    kriteria.forEach(function (k) {
+      var b = Number(k.bobot);
+      if (Number.isFinite(b) && b > 0) {
+        totalBobot += b;
       }
+    });
 
-      if (failedRules.length === 0) {
-        feasible.push({
-          ...alt,
-          rules,
-          status: 'layak'
-        });
-      } else {
-        excluded.push({
-          ...alt,
-          rules,
-          failedRules,
-          status: 'tidak_layak'
-        });
-      }
-    }
-
-    return { feasible, excluded };
-  }
-
-  /**
-   * Agregasi rata-rata multi-pakar
-   */
-  function aggregateExpertInputs(db, feasibleAlternatives, selectedExpertIds = null) {
-    const pakarList = db.pengguna.filter(u => u.peran === 'pakar');
-    const activePakarIds = selectedExpertIds && selectedExpertIds.length
-      ? selectedExpertIds
-      : pakarList.map(p => p.id_pengguna);
-
-    const missingWeights = [];
-    const missingScores = [];
-
-    const aggregatedWeights = {};
-    for (const k of db.kriteria) {
-      const entries = db.bobot.filter(
-        b => b.id_kriteria === k.id_kriteria && activePakarIds.includes(b.id_pengguna)
-      );
-      if (entries.length === 0) {
-        missingWeights.push(`${k.kode} (${k.nama})`);
-        aggregatedWeights[k.id_kriteria] = null;
-      } else {
-        const sum = entries.reduce((acc, item) => acc + Number(item.nilai_bobot), 0);
-        aggregatedWeights[k.id_kriteria] = sum / entries.length;
-      }
-    }
-
-    const aggregatedMatrix = {};
-    for (const alt of feasibleAlternatives) {
-      aggregatedMatrix[alt.id_alternatif] = {};
-      for (const k of db.kriteria) {
-        const entries = db.penilaian.filter(
-          p =>
-            p.id_alternatif === alt.id_alternatif &&
-            p.id_kriteria === k.id_kriteria &&
-            activePakarIds.includes(p.id_pengguna)
-        );
-        if (entries.length === 0) {
-          missingScores.push(`${alt.kode} - ${k.kode}`);
-          aggregatedMatrix[alt.id_alternatif][k.id_kriteria] = null;
-        } else {
-          const sum = entries.reduce((acc, item) => acc + Number(item.nilai), 0);
-          aggregatedMatrix[alt.id_alternatif][k.id_kriteria] = sum / entries.length;
-        }
-      }
-    }
+    var list = kriteria.map(function (k) {
+      var b = Number(k.bobot);
+      var validBobot = Number.isFinite(b) && b > 0 ? b : 0;
+      var w = totalBobot > 0 ? validBobot / totalBobot : 0;
+      return {
+        id: k.id,
+        kode: k.kode,
+        nama: k.nama,
+        satuan: k.satuan || '',
+        atribut: k.atribut,
+        bobotAwal: validBobot,
+        bobotNormal: w
+      };
+    });
 
     return {
-      pakarCount: activePakarIds.length,
-      aggregatedWeights,
-      aggregatedMatrix,
-      missingWeights,
-      missingScores,
-      isComplete:
-        db.kriteria.length > 0 &&
-        missingWeights.length === 0 &&
-        missingScores.length === 0
+      totalBobot: totalBobot,
+      totalNormal: list.reduce(function (acc, item) {
+        return acc + item.bobotNormal;
+      }, 0),
+      items: list
     };
   }
 
-  /**
-   * Inti perhitungan COPRAS dari bobot mentah & matriks nilai alternatif layak.
-   */
-  function computeFromMatrices(kriteriaList, feasibleAlternatives, rawWeightsMap, valueMatrix) {
-    // 1. Normalisasi Bobot Kriteria (w_j = W_j / sum(W_j))
-    const totalRawWeight = kriteriaList.reduce(
-      (sum, k) => sum + Number(rawWeightsMap[k.id_kriteria]),
-      0
+  function parseFilterValue(raw) {
+    if (raw === '' || raw === null || raw === undefined) return null;
+    var n = Number(raw);
+    if (!Number.isFinite(n) || n <= 0) return null;
+    return n;
+  }
+
+  function filterAlternatives(alternatif, kriteria, filters) {
+    var activeFilters = filters || {};
+    var layak = [];
+    var gugur = [];
+    var evaluasi = [];
+
+    alternatif.forEach(function (alt) {
+      var alasan = [];
+
+      kriteria.forEach(function (k) {
+        var rawVal = alt.nilai ? alt.nilai[k.id] : undefined;
+        var val = Number(rawVal);
+
+        if (!Number.isFinite(val) || val <= 0) {
+          alasan.push('Nilai ' + k.nama + ' (' + k.kode + ') belum valid (> 0)');
+          return;
+        }
+
+        var threshold = parseFilterValue(activeFilters[k.id]);
+        if (threshold !== null) {
+          var unitSuffix = k.satuan ? ' ' + k.satuan : '';
+          if (k.atribut === 'biaya') {
+            if (val > threshold) {
+              alasan.push(
+                k.nama +
+                  ' ' +
+                  formatPlainNumber(val) +
+                  unitSuffix +
+                  ' > maks ' +
+                  formatPlainNumber(threshold) +
+                  unitSuffix
+              );
+            }
+          } else {
+            if (val < threshold) {
+              alasan.push(
+                k.nama +
+                  ' ' +
+                  formatPlainNumber(val) +
+                  unitSuffix +
+                  ' < min ' +
+                  formatPlainNumber(threshold) +
+                  unitSuffix
+              );
+            }
+          }
+        }
+      });
+
+      var status = alasan.length === 0 ? 'Layak' : 'Gugur';
+      if (status === 'Layak') {
+        layak.push(alt);
+      } else {
+        gugur.push(alt);
+      }
+
+      evaluasi.push({
+        alternatif: alt,
+        status: status,
+        alasan: alasan
+      });
+    });
+
+    return {
+      layak: layak,
+      gugur: gugur,
+      evaluasi: evaluasi
+    };
+  }
+
+  function calculateCOPRAS(kriteria, alternatif, filters) {
+    var safeKriteria = Array.isArray(kriteria) ? kriteria : [];
+    var safeAlternatif = Array.isArray(alternatif) ? alternatif : [];
+    var activeFilters = filters || {};
+
+    var bobotInfo = normalizeWeights(safeKriteria);
+    var penyaringan = filterAlternatives(safeAlternatif, safeKriteria, activeFilters);
+
+    if (safeKriteria.length === 0) {
+      return {
+        hasResult: false,
+        error: 'Belum ada kriteria penilaian yang didefinisikan.',
+        bobotInfo: bobotInfo,
+        penyaringan: penyaringan,
+        kriteria: safeKriteria
+      };
+    }
+
+    if (bobotInfo.totalBobot <= 0) {
+      return {
+        hasResult: false,
+        error: 'Total bobot kriteria harus lebih besar dari 0.',
+        bobotInfo: bobotInfo,
+        penyaringan: penyaringan,
+        kriteria: safeKriteria
+      };
+    }
+
+    if (penyaringan.layak.length === 0) {
+      return {
+        hasResult: false,
+        error: 'Tidak ada alternatif laptop yang memenuhi seluruh batas penyaringan aktif.',
+        bobotInfo: bobotInfo,
+        penyaringan: penyaringan,
+        kriteria: safeKriteria
+      };
+    }
+
+    var feasible = penyaringan.layak;
+    var weightMap = {};
+    bobotInfo.items.forEach(function (w) {
+      weightMap[w.id] = w.bobotNormal;
+    });
+
+    // Langkah 1: Matriks Keputusan (x_ij) & Jumlah per Kolom
+    var colSums = {};
+    safeKriteria.forEach(function (k) {
+      var sum = 0;
+      feasible.forEach(function (alt) {
+        sum += Number(alt.nilai[k.id]);
+      });
+      colSums[k.id] = sum;
+    });
+
+    var decisionRows = feasible.map(function (alt) {
+      var values = {};
+      safeKriteria.forEach(function (k) {
+        values[k.id] = Number(alt.nilai[k.id]);
+      });
+      return {
+        id: alt.id,
+        kode: alt.kode,
+        nama: alt.nama,
+        values: values
+      };
+    });
+
+    // Langkah 2: Matriks Normalisasi (r_ij = x_ij / sum(x_ij), cost tidak dibalik)
+    var normalizedRows = decisionRows.map(function (row) {
+      var values = {};
+      safeKriteria.forEach(function (k) {
+        var denom = colSums[k.id];
+        values[k.id] = denom > 0 ? row.values[k.id] / denom : 0;
+      });
+      return {
+        id: row.id,
+        kode: row.kode,
+        nama: row.nama,
+        values: values
+      };
+    });
+
+    // Langkah 3: Matriks Normalisasi Terbobot (d_ij = r_ij * w_j)
+    var weightedRows = normalizedRows.map(function (row) {
+      var values = {};
+      safeKriteria.forEach(function (k) {
+        values[k.id] = row.values[k.id] * weightMap[k.id];
+      });
+      return {
+        id: row.id,
+        kode: row.kode,
+        nama: row.nama,
+        values: values
+      };
+    });
+
+    // Langkah 4: Jumlah Manfaat (S_+i) dan Jumlah Biaya (S_-i)
+    var benefitCriteria = safeKriteria.filter(function (k) {
+      return k.atribut === 'manfaat';
+    });
+    var costCriteria = safeKriteria.filter(function (k) {
+      return k.atribut === 'biaya';
+    });
+
+    var sRows = weightedRows.map(function (row) {
+      var sPlus = 0;
+      var sMinus = 0;
+      benefitCriteria.forEach(function (k) {
+        sPlus += row.values[k.id];
+      });
+      costCriteria.forEach(function (k) {
+        sMinus += row.values[k.id];
+      });
+      return {
+        id: row.id,
+        kode: row.kode,
+        nama: row.nama,
+        sPlus: sPlus,
+        sMinus: sMinus,
+        ratio: 0,
+        q: 0,
+        u: 0,
+        peringkat: 0
+      };
+    });
+
+    var sumSPlus = sRows.reduce(function (acc, r) {
+      return acc + r.sPlus;
+    }, 0);
+    var sumSMinus = sRows.reduce(function (acc, r) {
+      return acc + r.sMinus;
+    }, 0);
+
+    var hasCost = costCriteria.length > 0 && sumSMinus > 0;
+    var sMinusMin = 0;
+    var sumRatio = 0;
+
+    // Langkah 5: Signifikansi Relatif (Q_i)
+    if (hasCost) {
+      sMinusMin = Math.min.apply(
+        null,
+        sRows.map(function (r) {
+          return r.sMinus;
+        })
+      );
+
+      sRows.forEach(function (r) {
+        r.ratio = r.sMinus > 0 ? sMinusMin / r.sMinus : 0;
+        sumRatio += r.ratio;
+      });
+
+      sRows.forEach(function (r) {
+        var costTerm =
+          r.sMinus > 0 && sumRatio > 0 ? (sMinusMin * sumSMinus) / (r.sMinus * sumRatio) : 0;
+        r.q = r.sPlus + costTerm;
+      });
+    } else {
+      sRows.forEach(function (r) {
+        r.ratio = 0;
+        r.q = r.sPlus;
+      });
+    }
+
+    var sumQ = sRows.reduce(function (acc, r) {
+      return acc + r.q;
+    }, 0);
+
+    // Langkah 6: Utilitas Kuantitatif (U_i) & Peringkat
+    var qMax = Math.max.apply(
+      null,
+      sRows.map(function (r) {
+        return r.q;
+      })
     );
 
-    const normalizedWeights = kriteriaList.map(k => {
-      const raw = Number(rawWeightsMap[k.id_kriteria]);
-      return {
-        ...k,
-        bobot_awal: raw,
-        bobot_normal: totalRawWeight > 0 ? raw / totalRawWeight : 0
-      };
+    sRows.forEach(function (r) {
+      r.u = qMax > 0 ? (r.q / qMax) * 100 : 0;
     });
 
-    // 2. Jumlah kolom x_ij dan Matriks Ternormalisasi (d_ij = x_ij / sum_i(x_ij))
-    const colSums = {};
-    for (const k of kriteriaList) {
-      colSums[k.id_kriteria] = feasibleAlternatives.reduce(
-        (sum, alt) => sum + Number(valueMatrix[alt.id_alternatif][k.id_kriteria]),
-        0
-      );
-    }
-
-    const normalizedMatrix = {};
-    const weightedMatrix = {};
-    for (const alt of feasibleAlternatives) {
-      normalizedMatrix[alt.id_alternatif] = {};
-      weightedMatrix[alt.id_alternatif] = {};
-      for (const k of normalizedWeights) {
-        const val = Number(valueMatrix[alt.id_alternatif][k.id_kriteria]);
-        const cSum = colSums[k.id_kriteria];
-        const d = cSum > 0 ? val / cSum : 0;
-        normalizedMatrix[alt.id_alternatif][k.id_kriteria] = d;
-        weightedMatrix[alt.id_alternatif][k.id_kriteria] = d * k.bobot_normal;
-      }
-    }
-
-    // 3. Jumlah terbobot Manfaat (S_+i) dan Biaya (S_-i)
-    const preliminary = feasibleAlternatives.map(alt => {
-      let sPlus = 0;
-      let sMinus = 0;
-      for (const k of normalizedWeights) {
-        const dw = weightedMatrix[alt.id_alternatif][k.id_kriteria];
-        if (k.atribut === 'biaya') {
-          sMinus += dw;
-        } else {
-          sPlus += dw;
-        }
-      }
-      return {
-        ...alt,
-        s_plus: sPlus,
-        s_minus: sMinus
-      };
-    });
-
-    // 4. Signifikansi Relatif (Q_i)
-    const sumSMinus = preliminary.reduce((acc, item) => acc + item.s_minus, 0);
-    const hasPositiveSMinus = preliminary.every(item => item.s_minus > 0) && sumSMinus > 0;
-    const sumInvSMinus = hasPositiveSMinus
-      ? preliminary.reduce((acc, item) => acc + (1 / item.s_minus), 0)
-      : 0;
-
-    const withQ = preliminary.map(item => {
-      const qVal = hasPositiveSMinus
-        ? item.s_plus + (sumSMinus / (item.s_minus * sumInvSMinus))
-        : item.s_plus;
-      return {
-        ...item,
-        q_value: qVal
-      };
-    });
-
-    // 5. Utilitas Kuantitatif (U_i = Q_i / Q_max * 100%)
-    const qMax = Math.max(...withQ.map(item => item.q_value));
-    const results = withQ.map(item => ({
-      ...item,
-      nilai_akhir: qMax > 0 ? (item.q_value / qMax) * 100 : 0
-    }));
-
-    // Urutkan menurun berdasarkan Q_i / U_i (tie-break kode alternatif)
-    results.sort((a, b) => {
-      if (Math.abs(b.q_value - a.q_value) > 1e-12) {
-        return b.q_value - a.q_value;
-      }
-      return a.kode.localeCompare(b.kode);
-    });
-
-    results.forEach((item, idx) => {
-      item.peringkat = idx + 1;
-    });
+    var ranking = sRows
+      .slice()
+      .sort(function (a, b) {
+        if (Math.abs(b.q - a.q) > 1e-12) return b.q - a.q;
+        return String(a.kode).localeCompare(String(b.kode));
+      })
+      .map(function (r, idx) {
+        r.peringkat = idx + 1;
+        return r;
+      });
 
     return {
-      totalRawWeight,
-      normalizedWeights,
-      colSums,
-      normalizedMatrix,
-      weightedMatrix,
-      sumSMinus,
-      sumInvSMinus,
-      qMax,
-      results
+      hasResult: true,
+      error: null,
+      kriteria: safeKriteria,
+      bobotInfo: bobotInfo,
+      penyaringan: penyaringan,
+      hasCost: hasCost,
+      hasBenefit: benefitCriteria.length > 0,
+      colSums: colSums,
+      decisionRows: decisionRows,
+      normalizedRows: normalizedRows,
+      weightedRows: weightedRows,
+      sRows: sRows,
+      summary: {
+        sumSPlus: sumSPlus,
+        sumSMinus: sumSMinus,
+        sMinusMin: sMinusMin,
+        sumRatio: sumRatio,
+        sumQ: sumQ,
+        qMax: qMax
+      },
+      ranking: ranking,
+      terbaik: ranking[0] || null
     };
   }
 
-  /**
-   * Analisis Sensitivitas: menaikkan & menurunkan bobot tiap kriteria sebesar ±10%
-   */
-  function runSensitivityAnalysis(kriteriaList, feasibleAlternatives, rawWeightsMap, valueMatrix, baselineTopCode) {
-    const scenarios = [];
+  function runSensitivityAnalysis(kriteria, alternatif, filters, deltaPct) {
+    var pct = typeof deltaPct === 'number' && deltaPct > 0 ? deltaPct : 0.1;
+    var baseline = calculateCOPRAS(kriteria, alternatif, filters);
 
-    for (const k of kriteriaList) {
-      for (const delta of [0.10, -0.10]) {
-        const modifiedWeights = { ...rawWeightsMap };
-        const original = Number(rawWeightsMap[k.id_kriteria]);
-        const adjusted = original * (1 + delta);
-        modifiedWeights[k.id_kriteria] = adjusted;
+    if (!baseline.hasResult || !baseline.terbaik) {
+      return {
+        hasResult: false,
+        baselineWinner: null,
+        scenarios: [],
+        stableCount: 0,
+        totalScenarios: 0
+      };
+    }
 
-        const sim = computeFromMatrices(
-          kriteriaList,
-          feasibleAlternatives,
-          modifiedWeights,
-          valueMatrix
-        );
+    var baselineWinnerId = baseline.terbaik.id;
+    var scenarios = [];
 
-        const top = sim.results[0];
-        const runnerUp = sim.results[1] || null;
-        const changed = top.kode !== baselineTopCode;
+    kriteria.forEach(function (targetK, index) {
+      [
+        { label: '+10%', factor: 1 + pct },
+        { label: '-10%', factor: 1 - pct }
+      ].forEach(function (dir) {
+        var modifiedKriteria = kriteria.map(function (k, i) {
+          var copy = {
+            id: k.id,
+            kode: k.kode,
+            nama: k.nama,
+            satuan: k.satuan,
+            atribut: k.atribut,
+            bobot: i === index ? Number(k.bobot) * dir.factor : Number(k.bobot),
+            syarat_info: k.syarat_info
+          };
+          return copy;
+        });
+
+        var res = calculateCOPRAS(modifiedKriteria, alternatif, filters);
+        var winner = res.terbaik;
+        var wObj = res.bobotInfo.items[index];
+        var stabil = Boolean(winner && winner.id === baselineWinnerId);
 
         scenarios.push({
-          kriteriaKode: k.kode,
-          kriteriaNama: k.nama,
-          perubahanLabel: delta > 0 ? '+10%' : '-10%',
-          delta,
-          bobotAwal: original,
-          bobotBaru: adjusted,
-          peringkat1Kode: top.kode,
-          peringkat1Nama: top.nama,
-          peringkat1Q: top.q_value,
-          peringkat1Skor: top.nilai_akhir,
-          peringkat2Kode: runnerUp ? runnerUp.kode : '-',
-          peringkat2Skor: runnerUp ? runnerUp.nilai_akhir : null,
-          berubah: changed
+          kriteriaId: targetK.id,
+          kriteriaKode: targetK.kode,
+          kriteriaNama: targetK.nama,
+          perubahan: dir.label,
+          skenarioLabel: targetK.kode + ' ' + dir.label,
+          bobotBaruNormal: wObj ? wObj.bobotNormal : 0,
+          winnerId: winner ? winner.id : '-',
+          winnerKode: winner ? winner.kode : '-',
+          winnerNama: winner ? winner.nama : '-',
+          qMax: winner ? winner.q : 0,
+          stabil: stabil
         });
-      }
-    }
+      });
+    });
 
-    const totalScenarios = scenarios.length;
-    const stableCount = scenarios.filter(s => !s.berubah).length;
+    var stableCount = scenarios.filter(function (s) {
+      return s.stabil;
+    }).length;
 
     return {
-      baselineTopCode,
-      totalScenarios,
-      stableCount,
-      isStable: stableCount === totalScenarios,
-      scenarios
+      hasResult: true,
+      baselineWinner: baseline.terbaik,
+      scenarios: scenarios,
+      stableCount: stableCount,
+      totalScenarios: scenarios.length
     };
   }
 
-  /**
-   * Eksekusi alur penuh: Penyaringan -> Validasi Kelengkapan -> COPRAS -> Sensitivitas
-   */
-  function evaluate(db, kondisiInput, selectedExpertIds = null) {
-    if (!db.kriteria.length) {
-      return {
-        status: 'incomplete',
-        message: 'Belum ada kriteria yang terdaftar pada sistem.'
-      };
-    }
-
-    if (!db.alternatif.length) {
-      return {
-        status: 'incomplete',
-        message: 'Belum ada alternatif metode pemadaman yang terdaftar.'
-      };
-    }
-
-    const { feasible, excluded } = filterAlternatives(db.alternatif, db.aturan, kondisiInput);
-
-    if (feasible.length === 0) {
-      return {
-        status: 'no_feasible',
-        message: 'Tidak ada metode pemadaman yang memenuhi syarat kelayakan untuk kondisi kebakaran yang dimasukkan.',
-        feasible,
-        excluded
-      };
-    }
-
-    const aggregation = aggregateExpertInputs(db, feasible, selectedExpertIds);
-    if (!aggregation.isComplete) {
-      const parts = [];
-      if (aggregation.missingWeights.length) {
-        parts.push(`Bobot kriteria belum diisi: ${aggregation.missingWeights.join(', ')}`);
-      }
-      if (aggregation.missingScores.length) {
-        parts.push(`Nilai alternatif belum lengkap (${aggregation.missingScores.length} sel): ${aggregation.missingScores.slice(0, 6).join(', ')}${aggregation.missingScores.length > 6 ? ', ...' : ''}`);
-      }
-      return {
-        status: 'incomplete',
-        message: 'Data bobot kriteria atau penilaian alternatif belum lengkap. Lengkapi terlebih dahulu pada menu Bobot & Nilai.',
-        details: parts,
-        feasible,
-        excluded,
-        aggregation
-      };
-    }
-
-    const copras = computeFromMatrices(
-      db.kriteria,
-      feasible,
-      aggregation.aggregatedWeights,
-      aggregation.aggregatedMatrix
-    );
-
-    const sensitivity = runSensitivityAnalysis(
-      db.kriteria,
-      feasible,
-      aggregation.aggregatedWeights,
-      aggregation.aggregatedMatrix,
-      copras.results[0].kode
-    );
-
-    return {
-      status: 'ok',
-      kondisiInput: { ...kondisiInput },
-      feasible,
-      excluded,
-      aggregation,
-      ...copras,
-      sensitivity
-    };
-  }
-
-  return {
-    validateWeight,
-    validateScore,
-    filterAlternatives,
-    aggregateExpertInputs,
-    computeFromMatrices,
-    runSensitivityAnalysis,
-    evaluate
+  var api = {
+    normalizeWeights: normalizeWeights,
+    filterAlternatives: filterAlternatives,
+    calculateCOPRAS: calculateCOPRAS,
+    runSensitivityAnalysis: runSensitivityAnalysis
   };
-})();
 
-if (typeof module !== 'undefined' && module.exports) {
-  module.exports = COPRASEngine;
-}
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = api;
+  }
+  if (global) {
+    global.COPRAS = api;
+  }
+})(typeof window !== 'undefined' ? window : globalThis);
