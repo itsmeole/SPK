@@ -87,7 +87,8 @@
       var raw = state.filters[k.id];
       if (raw !== '' && raw !== null && raw !== undefined && Number.isFinite(Number(raw)) && Number(raw) > 0) {
         var op = k.atribut === 'biaya' ? '≤' : '≥';
-        parts.push(k.nama + ' ' + op + ' ' + fmtSpec(raw) + (k.satuan ? ' ' + k.satuan : ''));
+        var rangeLbl = window.SPKData.getSubkriteriaLabel(k, raw);
+        parts.push(k.nama + ' ' + op + ' ' + rangeLbl + ' (skor ' + fmtSpec(raw) + ')');
       }
     });
     return parts.length > 0 ? parts.join(' · ') : 'Semua alternatif (tanpa batas penyaringan)';
@@ -336,9 +337,41 @@
 
       db.kriteria.forEach(function (k) {
         var val = alt.nilai ? alt.nilai[k.id] : undefined;
-        html += '<td class="num mono-num">' + fmtSpec(val) + '</td>';
+        var lbl = window.SPKData.getSubkriteriaLabel(k, val);
+        html += '<td class="num">' + esc(lbl) + ' <span class="cell-muted mono-num">(' + fmtSpec(val) + ')</span></td>';
       });
 
+      html += '</tr>';
+    });
+
+    html += '</tbody></table></div></div></section>';
+
+    // Tabel Konversi Sub-Kriteria (Range -> Skor 1–5)
+    html +=
+      '<section class="card">' +
+      '<div class="card-header">' +
+      '<div class="card-title-group">' +
+      '<h2 class="card-title">Tabel Konversi Sub-Kriteria (Range &rarr; Skor 1&ndash;5)</h2>' +
+      '<p class="card-desc">Rentang spesifikasi dikonversi ke skor 1&ndash;5 sebelum masuk matriks keputusan COPRAS</p>' +
+      '</div>' +
+      '</div>' +
+      '<div class="card-body flush"><div class="table-wrap">' +
+      '<table class="data-table"><thead><tr>' +
+      '<th>Kriteria</th><th>Atribut</th><th>Skor 1</th><th>Skor 2</th><th>Skor 3</th><th>Skor 4</th><th>Skor 5</th>' +
+      '</tr></thead><tbody>';
+
+    db.kriteria.forEach(function (k) {
+      var badgeCls = k.atribut === 'manfaat' ? 'badge-benefit' : 'badge-cost';
+      var attrLabel = k.atribut === 'manfaat' ? 'Manfaat' : 'Biaya';
+      var subs = Array.isArray(k.subkriteria) ? k.subkriteria : window.SPKData.getDefaultSubkriteria();
+      html +=
+        '<tr>' +
+        '<td class="cell-primary"><span class="code-chip">' + esc(k.kode) + '</span> ' + esc(k.nama) + '</td>' +
+        '<td><span class="badge ' + badgeCls + '">' + attrLabel + '</span></td>';
+      for (var s = 1; s <= 5; s++) {
+        var found = subs.find(function (item) { return Number(item.skor) === s; });
+        html += '<td>' + esc(found ? found.label : 'Skor ' + s) + '</td>';
+      }
       html += '</tr>';
     });
 
@@ -420,13 +453,13 @@
       '<div class="filter-header-row">' +
       '<div class="preset-group">' +
       '<button type="button" class="preset-btn ' + (state.activePreset === 'default' ? 'active' : '') + '" data-preset="default">Semua</button>' +
-      '<button type="button" class="preset-btn ' + (state.activePreset === 'hemat' ? 'active' : '') + '" data-preset="hemat">Hemat &le; 7 Jt</button>' +
+      '<button type="button" class="preset-btn ' + (state.activePreset === 'hemat' ? 'active' : '') + '" data-preset="hemat">Hemat &le; 7,9 Jt</button>' +
       '<button type="button" class="preset-btn ' + (state.activePreset === 'ram16' ? 'active' : '') + '" data-preset="ram16">RAM &ge; 16 GB</button>' +
       '</div>' +
       '<div id="filterActionMount">' +
       (clearVisible
         ? '<button type="button" class="btn btn-xs btn-ghost" id="btnClearFilters">Bersihkan Filter</button>'
-        : '<span class="cell-muted">Kosongkan kolom untuk tanpa batas</span>') +
+        : '<span class="cell-muted">Pilih Semua untuk tanpa batas</span>') +
       '</div>' +
       '</div>' +
       '<div class="filter-grid">';
@@ -435,17 +468,25 @@
       var isCost = k.atribut === 'biaya';
       var dirLabel = isCost ? 'Maksimal' : 'Minimal';
       var opText = isCost ? '&le; maks' : '&ge; min';
-      var unitTxt = k.satuan ? ' (' + esc(k.satuan) + ')' : '';
-      var curVal = state.filters[k.id] !== undefined && state.filters[k.id] !== null ? state.filters[k.id] : '';
+      var opSym = isCost ? '&le; ' : '&ge; ';
+      var curVal = state.filters[k.id] !== undefined && state.filters[k.id] !== null ? String(state.filters[k.id]) : '';
+      var subs = Array.isArray(k.subkriteria) && k.subkriteria.length ? k.subkriteria : window.SPKData.getDefaultSubkriteria();
 
       html +=
         '<div class="filter-field">' +
         '<label class="filter-label" for="flt_' + esc(k.id) + '">' +
-        '<span>' + esc(k.nama) + ' ' + dirLabel + unitTxt + '</span>' +
+        '<span>' + esc(k.nama) + ' ' + dirLabel + '</span>' +
         '<span class="filter-op">' + opText + '</span>' +
         '</label>' +
-        '<input type="number" step="any" min="0" class="input" id="flt_' + esc(k.id) + '" data-filter-id="' + esc(k.id) + '" placeholder="Semua" value="' + esc(curVal) + '" />' +
-        '</div>';
+        '<select class="select" id="flt_' + esc(k.id) + '" data-filter-id="' + esc(k.id) + '">' +
+        '<option value="">Semua (Tanpa Batas)</option>';
+
+      subs.forEach(function (s) {
+        var sel = curVal === String(s.skor) ? ' selected' : '';
+        html += '<option value="' + esc(s.skor) + '"' + sel + '>' + opSym + esc(s.label) + ' (Skor ' + esc(s.skor) + ')</option>';
+      });
+
+      html += '</select></div>';
     });
 
     html += '</div></div>';
@@ -482,15 +523,15 @@
           });
         }
       } else {
-        actMount.innerHTML = '<span class="cell-muted">Kosongkan kolom untuk tanpa batas</span>';
+        actMount.innerHTML = '<span class="cell-muted">Pilih &ldquo;Semua&rdquo; untuk tanpa batas</span>';
       }
     }
 
-    // Bind live numeric inputs
-    mount.querySelectorAll('input[data-filter-id]').forEach(function (inp) {
-      inp.addEventListener('input', function () {
-        var kId = inp.getAttribute('data-filter-id');
-        state.filters[kId] = inp.value;
+    // Bind live range dropdown filters
+    mount.querySelectorAll('select[data-filter-id]').forEach(function (sel) {
+      sel.addEventListener('change', function () {
+        var kId = sel.getAttribute('data-filter-id');
+        state.filters[kId] = sel.value;
         state.activePreset = detectPresetFromFilters();
         updatePresetButtonStates();
         refreshFilterActionControl();
@@ -505,8 +546,8 @@
       return v !== '' && v !== null && v !== undefined;
     });
     if (activeKeys.length === 0) return 'default';
-    if (activeKeys.length === 1 && activeKeys[0] === 'C1' && Number(state.filters.C1) === 7) return 'hemat';
-    if (activeKeys.length === 1 && activeKeys[0] === 'C2' && Number(state.filters.C2) === 16) return 'ram16';
+    if (activeKeys.length === 1 && activeKeys[0] === 'C1' && Number(state.filters.C1) === 2) return 'hemat';
+    if (activeKeys.length === 1 && activeKeys[0] === 'C2' && Number(state.filters.C2) === 4) return 'ram16';
     return 'custom';
   }
 
@@ -526,12 +567,12 @@
       var hargaCrit =
         state.db.kriteria.find(function (k) { return k.id === 'C1'; }) ||
         state.db.kriteria.find(function (k) { return k.atribut === 'biaya'; });
-      if (hargaCrit) state.filters[hargaCrit.id] = '7';
+      if (hargaCrit) state.filters[hargaCrit.id] = '2';
     } else if (preset === 'ram16') {
       var ramCrit =
         state.db.kriteria.find(function (k) { return k.id === 'C2'; }) ||
         state.db.kriteria.find(function (k) { return k.atribut === 'manfaat'; });
-      if (ramCrit) state.filters[ramCrit.id] = '16';
+      if (ramCrit) state.filters[ramCrit.id] = '4';
     }
 
     renderFilterBar();
@@ -598,10 +639,10 @@
 
     if (topAltFull) {
       db.kriteria.forEach(function (k) {
+        var lbl = window.SPKData.getSubkriteriaLabel(k, topAltFull.nilai[k.id]);
         html +=
           '<span class="spec-pill">' +
-          esc(k.nama) + ': <strong>' + fmtSpec(topAltFull.nilai[k.id]) +
-          (k.satuan ? ' ' + esc(k.satuan) : '') + '</strong></span>';
+          esc(k.nama) + ': <strong>' + esc(lbl) + '</strong></span>';
       });
     }
 
@@ -1321,7 +1362,8 @@
         satuan: satuan,
         atribut: atribut,
         bobot: bobot,
-        syarat_info: syarat || (atribut === 'biaya' ? 'Semakin rendah semakin baik' : 'Semakin besar semakin baik')
+        syarat_info: syarat || (atribut === 'biaya' ? 'Semakin rendah semakin baik' : 'Semakin besar semakin baik'),
+        subkriteria: window.SPKData.getDefaultSubkriteria()
       });
 
       state.db.alternatif.forEach(function (alt) {
@@ -1411,14 +1453,19 @@
         '<div class="form-grid-3" style="margin-top:14px;">';
 
       db.kriteria.forEach(function (k) {
-        var curVal = isEdit && target.nilai && target.nilai[k.id] !== undefined ? target.nilai[k.id] : '';
+        var curVal = isEdit && target.nilai && target.nilai[k.id] !== undefined ? String(target.nilai[k.id]) : '3';
+        var subs = Array.isArray(k.subkriteria) && k.subkriteria.length ? k.subkriteria : window.SPKData.getDefaultSubkriteria();
         html +=
           '<div class="form-group">' +
           '<label class="form-label" for="afVal_' + esc(k.id) + '">' +
-          esc(k.kode) + ' &middot; ' + esc(k.nama) + (k.satuan ? ' (' + esc(k.satuan) + ')' : '') +
+          esc(k.kode) + ' &middot; ' + esc(k.nama) +
           '</label>' +
-          '<input type="number" step="any" min="0.01" class="input" id="afVal_' + esc(k.id) + '" data-af-crit="' + esc(k.id) + '" value="' + esc(curVal) + '" placeholder="> 0" required />' +
-          '</div>';
+          '<select class="select" id="afVal_' + esc(k.id) + '" data-af-crit="' + esc(k.id) + '">';
+        subs.forEach(function (s) {
+          var sel = curVal === String(s.skor) ? ' selected' : '';
+          html += '<option value="' + esc(s.skor) + '"' + sel + '>' + esc(s.label) + ' (Skor ' + esc(s.skor) + ')</option>';
+        });
+        html += '</select></div>';
       });
 
       html +=
@@ -1438,7 +1485,7 @@
       '<div class="card-header">' +
       '<div class="card-title-group">' +
       '<h2 class="card-title">Matriks Spesifikasi Alternatif</h2>' +
-      '<p class="card-desc">Ubah angka spesifikasi langsung pada sel tabel; setiap nilai positif otomatis tersimpan</p>' +
+      '<p class="card-desc">Pilih rentang spesifikasi langsung pada dropdown; skor 1–5 otomatis tersimpan</p>' +
       '</div>' +
       '<span class="badge badge-neutral">' + db.alternatif.length + ' kandidat</span>' +
       '</div>' +
@@ -1465,11 +1512,16 @@
         '<td class="cell-primary">' + esc(alt.nama) + '</td>';
 
       db.kriteria.forEach(function (k) {
-        var val = alt.nilai && alt.nilai[k.id] !== undefined ? alt.nilai[k.id] : '';
+        var val = alt.nilai && alt.nilai[k.id] !== undefined ? String(alt.nilai[k.id]) : '1';
+        var subs = Array.isArray(k.subkriteria) && k.subkriteria.length ? k.subkriteria : window.SPKData.getDefaultSubkriteria();
         html +=
           '<td class="num">' +
-          '<input type="number" step="any" min="0.01" class="input input-inline" data-inline-alt="' + esc(alt.id) + '" data-inline-crit="' + esc(k.id) + '" value="' + esc(val) + '" aria-label="' + esc(alt.kode + ' ' + k.nama) + '" />' +
-          '</td>';
+          '<select class="select input-inline" style="min-width:130px;text-align:left;" data-inline-alt="' + esc(alt.id) + '" data-inline-crit="' + esc(k.id) + '" aria-label="' + esc(alt.kode + ' ' + k.nama) + '">';
+        subs.forEach(function (s) {
+          var sel = val === String(s.skor) ? ' selected' : '';
+          html += '<option value="' + esc(s.skor) + '"' + sel + '>' + esc(s.label) + ' (' + esc(s.skor) + ')</option>';
+        });
+        html += '</select></td>';
       });
 
       html += '<td class="num"><div class="row-actions">';
@@ -1520,28 +1572,13 @@
       });
     }
 
-    // Inline matrix editing
-    document.querySelectorAll('input[data-inline-alt]').forEach(function (inp) {
-      inp.addEventListener('input', function () {
-        var altId = inp.getAttribute('data-inline-alt');
-        var critId = inp.getAttribute('data-inline-crit');
-        var raw = inp.value.trim();
-        var num = Number(raw);
-        var errBox = document.getElementById('alternatifErrorBox');
-
-        if (raw === '' || !Number.isFinite(num) || num <= 0) {
-          inp.classList.add('input-invalid');
-          if (errBox) {
-            errBox.style.display = 'flex';
-            errBox.querySelector('span').textContent = 'Nilai spesifikasi pada matriks keputusan harus angka positif (> 0).';
-          }
-          return;
-        }
-
-        inp.classList.remove('input-invalid');
-        if (errBox) {
-          errBox.style.display = 'none';
-        }
+    // Inline matrix range dropdown editing
+    document.querySelectorAll('select[data-inline-alt]').forEach(function (sel) {
+      sel.addEventListener('change', function () {
+        var altId = sel.getAttribute('data-inline-alt');
+        var critId = sel.getAttribute('data-inline-crit');
+        var num = Number(sel.value);
+        if (!Number.isFinite(num) || num <= 0) return;
 
         var alt = state.db.alternatif.find(function (a) { return a.id === altId; });
         if (alt) {

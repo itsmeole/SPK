@@ -53,6 +53,17 @@
     return n;
   }
 
+  function getRangeText(k, skor) {
+    if (k && Array.isArray(k.subkriteria)) {
+      var found = k.subkriteria.find(function (s) {
+        return Number(s.skor) === Number(skor);
+      });
+      if (found) return found.label + ' (skor ' + formatPlainNumber(skor) + ')';
+    }
+    var unitSuffix = k && k.satuan ? ' ' + k.satuan : '';
+    return formatPlainNumber(skor) + unitSuffix;
+  }
+
   function filterAlternatives(alternatif, kriteria, filters) {
     var activeFilters = filters || {};
     var layak = [];
@@ -73,29 +84,16 @@
 
         var threshold = parseFilterValue(activeFilters[k.id]);
         if (threshold !== null) {
-          var unitSuffix = k.satuan ? ' ' + k.satuan : '';
           if (k.atribut === 'biaya') {
             if (val > threshold) {
               alasan.push(
-                k.nama +
-                  ' ' +
-                  formatPlainNumber(val) +
-                  unitSuffix +
-                  ' > maks ' +
-                  formatPlainNumber(threshold) +
-                  unitSuffix
+                k.nama + ' ' + getRangeText(k, val) + ' > maks ' + getRangeText(k, threshold)
               );
             }
           } else {
             if (val < threshold) {
               alasan.push(
-                k.nama +
-                  ' ' +
-                  formatPlainNumber(val) +
-                  unitSuffix +
-                  ' < min ' +
-                  formatPlainNumber(threshold) +
-                  unitSuffix
+                k.nama + ' ' + getRangeText(k, val) + ' < min ' + getRangeText(k, threshold)
               );
             }
           }

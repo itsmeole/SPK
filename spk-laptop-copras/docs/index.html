@@ -28,7 +28,7 @@
     <div class="page-header">
       <div>
         <h1 class="page-title">Panduan &amp; Referensi Matematis COPRAS</h1>
-        <p class="page-subtitle">Complex Proportional Assessment sesuai dataset kanonis <em>SPK COPRAS Pemilihan Laptop.xlsx</em></p>
+        <p class="page-subtitle">Complex Proportional Assessment dengan skema konversi sub-kriteria berbasis rentang (Skor 1&ndash;5)</p>
       </div>
     </div>
 
@@ -72,8 +72,8 @@ Langkah 6         : U_i   = (Q_i / Q_max) &times; 100%    (peringkat diurutkan d
     <section class="card">
       <div class="card-header">
         <div class="card-title-group">
-          <h2 class="card-title">3. Contoh Perhitungan Kanonis (Dataset Excel)</h2>
-          <p class="card-desc">5 kriteria (total bobot 100 &rarr; 1,000) dan 4 alternatif laptop mahasiswa</p>
+          <h2 class="card-title">3. Tabel Konversi Sub-Kriteria (Range &rarr; Skor 1&ndash;5)</h2>
+          <p class="card-desc">Setiap rentang spesifikasi dikonversi menjadi skor numerik 1&ndash;5 sebelum masuk ke matriks keputusan COPRAS</p>
         </div>
       </div>
       <div class="card-body flush">
@@ -82,58 +82,71 @@ Langkah 6         : U_i   = (Q_i / Q_max) &times; 100%    (peringkat diurutkan d
             <thead>
               <tr>
                 <th>Kode</th>
-                <th>Model Laptop</th>
-                <th class="num">C1 Harga<span class="th-sub">juta Rp (Biaya · 0,300)</span></th>
-                <th class="num">C2 RAM<span class="th-sub">GB (Manfaat · 0,250)</span></th>
-                <th class="num">C3 SSD<span class="th-sub">GB (Manfaat · 0,200)</span></th>
-                <th class="num">C4 Baterai<span class="th-sub">jam (Manfaat · 0,150)</span></th>
-                <th class="num">C5 Berat<span class="th-sub">kg (Biaya · 0,100)</span></th>
+                <th>Kriteria</th>
+                <th>Jenis</th>
+                <th class="num">Bobot (w<sub>j</sub>)</th>
+                <th>Skor 1</th>
+                <th>Skor 2</th>
+                <th>Skor 3</th>
+                <th>Skor 4</th>
+                <th>Skor 5</th>
               </tr>
             </thead>
             <tbody>
               <tr>
-                <td><span class="code-chip">A1</span></td>
-                <td class="cell-primary">ASUS Vivobook Go 14 (E1404FA)</td>
-                <td class="num mono-num">7</td>
-                <td class="num mono-num">8</td>
-                <td class="num mono-num">512</td>
-                <td class="num mono-num">8</td>
-                <td class="num mono-num">1,6</td>
+                <td><span class="code-chip">C1</span></td>
+                <td class="cell-primary">Harga</td>
+                <td>Biaya</td>
+                <td class="num mono-num">0,300</td>
+                <td>&lt; 6 jt</td>
+                <td>6 &ndash; 7,9 jt</td>
+                <td>8 &ndash; 9,9 jt</td>
+                <td>10 &ndash; 11,9 jt</td>
+                <td>&ge; 12 jt</td>
               </tr>
               <tr>
-                <td><span class="code-chip">A2</span></td>
-                <td class="cell-primary">Lenovo IdeaPad Slim 3i (14IAH8)</td>
-                <td class="num mono-num">9</td>
-                <td class="num mono-num">16</td>
-                <td class="num mono-num">512</td>
-                <td class="num mono-num">7</td>
-                <td class="num mono-num">1,8</td>
+                <td><span class="code-chip">C2</span></td>
+                <td class="cell-primary">RAM</td>
+                <td>Manfaat</td>
+                <td class="num mono-num">0,250</td>
+                <td>&le; 4 GB</td>
+                <td>8 GB</td>
+                <td>12 GB</td>
+                <td>16 GB</td>
+                <td>&ge; 32 GB</td>
               </tr>
               <tr>
-                <td><span class="code-chip">A3</span></td>
-                <td class="cell-primary">Acer Aspire Lite 14 (AL14-31P)</td>
-                <td class="num mono-num">6</td>
-                <td class="num mono-num">8</td>
-                <td class="num mono-num">256</td>
-                <td class="num mono-num">10</td>
-                <td class="num mono-num">1,4</td>
+                <td><span class="code-chip">C3</span></td>
+                <td class="cell-primary">SSD</td>
+                <td>Manfaat</td>
+                <td class="num mono-num">0,200</td>
+                <td>&le; 128 GB</td>
+                <td>256 GB</td>
+                <td>512 GB</td>
+                <td>1 TB</td>
+                <td>&ge; 2048 GB</td>
               </tr>
               <tr>
-                <td><span class="code-chip">A4</span></td>
-                <td class="cell-primary">HP Pavilion 14 Plus (14-eh1000)</td>
-                <td class="num mono-num">10</td>
-                <td class="num mono-num">16</td>
-                <td class="num mono-num">1024</td>
-                <td class="num mono-num">9</td>
-                <td class="num mono-num">1,5</td>
+                <td><span class="code-chip">C4</span></td>
+                <td class="cell-primary">Baterai</td>
+                <td>Manfaat</td>
+                <td class="num mono-num">0,150</td>
+                <td>&lt; 6 jam</td>
+                <td>6 &ndash; 7 jam</td>
+                <td>8 &ndash; 9 jam</td>
+                <td>10 &ndash; 12 jam</td>
+                <td>&gt; 12 jam</td>
               </tr>
-              <tr class="row-summary">
-                <td colspan="2">Jumlah (&Sigma;x<sub>ij</sub>)</td>
-                <td class="num mono-num">32</td>
-                <td class="num mono-num">48</td>
-                <td class="num mono-num">2304</td>
-                <td class="num mono-num">34</td>
-                <td class="num mono-num">6,3</td>
+              <tr>
+                <td><span class="code-chip">C5</span></td>
+                <td class="cell-primary">Berat</td>
+                <td>Biaya</td>
+                <td class="num mono-num">0,100</td>
+                <td>&le; 1,3 kg</td>
+                <td>1,31 &ndash; 1,5 kg</td>
+                <td>1,51 &ndash; 1,7 kg</td>
+                <td>1,71 &ndash; 2,0 kg</td>
+                <td>&gt; 2,0 kg</td>
               </tr>
             </tbody>
           </table>
@@ -144,8 +157,80 @@ Langkah 6         : U_i   = (Q_i / Q_max) &times; 100%    (peringkat diurutkan d
     <section class="card">
       <div class="card-header">
         <div class="card-title-group">
-          <h2 class="card-title">4. Hasil Akhir &amp; Uji Sensitivitas (&plusmn;10%)</h2>
-          <p class="card-desc">Parameter: S<sub>&minus;min</sub> = 0,0785 · &Sigma;S<sub>&minus;</sub> = 0,4000 · &Sigma;(S<sub>&minus;min</sub>/S<sub>&minus;</sub>) = 3,2244</p>
+          <h2 class="card-title">4. Contoh Matriks Keputusan (Skor 1&ndash;5)</h2>
+          <p class="card-desc">5 kriteria (total bobot 100 &rarr; 1,000) dan 4 alternatif laptop mahasiswa setelah konversi rentang ke skor</p>
+        </div>
+      </div>
+      <div class="card-body flush">
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Kode</th>
+                <th>Model Laptop</th>
+                <th class="num">C1 Harga<span class="th-sub">Biaya · 0,300</span></th>
+                <th class="num">C2 RAM<span class="th-sub">Manfaat · 0,250</span></th>
+                <th class="num">C3 SSD<span class="th-sub">Manfaat · 0,200</span></th>
+                <th class="num">C4 Baterai<span class="th-sub">Manfaat · 0,150</span></th>
+                <th class="num">C5 Berat<span class="th-sub">Biaya · 0,100</span></th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><span class="code-chip">A1</span></td>
+                <td class="cell-primary">ASUS Vivobook Go 14 (E1404FA)</td>
+                <td class="num mono-num">6 &ndash; 7,9 jt (<strong>2</strong>)</td>
+                <td class="num mono-num">8 GB (<strong>2</strong>)</td>
+                <td class="num mono-num">512 GB (<strong>3</strong>)</td>
+                <td class="num mono-num">8 &ndash; 9 jam (<strong>3</strong>)</td>
+                <td class="num mono-num">1,51 &ndash; 1,7 kg (<strong>3</strong>)</td>
+              </tr>
+              <tr>
+                <td><span class="code-chip">A2</span></td>
+                <td class="cell-primary">Lenovo IdeaPad Slim 3i (14IAH8)</td>
+                <td class="num mono-num">8 &ndash; 9,9 jt (<strong>3</strong>)</td>
+                <td class="num mono-num">16 GB (<strong>4</strong>)</td>
+                <td class="num mono-num">512 GB (<strong>3</strong>)</td>
+                <td class="num mono-num">6 &ndash; 7 jam (<strong>2</strong>)</td>
+                <td class="num mono-num">1,71 &ndash; 2,0 kg (<strong>4</strong>)</td>
+              </tr>
+              <tr>
+                <td><span class="code-chip">A3</span></td>
+                <td class="cell-primary">Acer Aspire Lite 14 (AL14-31P)</td>
+                <td class="num mono-num">6 &ndash; 7,9 jt (<strong>2</strong>)</td>
+                <td class="num mono-num">8 GB (<strong>2</strong>)</td>
+                <td class="num mono-num">256 GB (<strong>2</strong>)</td>
+                <td class="num mono-num">10 &ndash; 12 jam (<strong>4</strong>)</td>
+                <td class="num mono-num">1,31 &ndash; 1,5 kg (<strong>2</strong>)</td>
+              </tr>
+              <tr>
+                <td><span class="code-chip">A4</span></td>
+                <td class="cell-primary">HP Pavilion 14 Plus (14-eh1000)</td>
+                <td class="num mono-num">10 &ndash; 11,9 jt (<strong>4</strong>)</td>
+                <td class="num mono-num">16 GB (<strong>4</strong>)</td>
+                <td class="num mono-num">1 TB (<strong>4</strong>)</td>
+                <td class="num mono-num">8 &ndash; 9 jam (<strong>3</strong>)</td>
+                <td class="num mono-num">1,31 &ndash; 1,5 kg (<strong>2</strong>)</td>
+              </tr>
+              <tr class="row-summary">
+                <td colspan="2">Jumlah Skor (&Sigma;x<sub>ij</sub>)</td>
+                <td class="num mono-num">11</td>
+                <td class="num mono-num">12</td>
+                <td class="num mono-num">12</td>
+                <td class="num mono-num">12</td>
+                <td class="num mono-num">11</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-header">
+        <div class="card-title-group">
+          <h2 class="card-title">5. Hasil Akhir &amp; Uji Sensitivitas (&plusmn;10%)</h2>
+          <p class="card-desc">Parameter: S<sub>&minus;min</sub> = 0,0727 · &Sigma;S<sub>&minus;</sub> = 0,4000 · &Sigma;(S<sub>&minus;min</sub>/S<sub>&minus;</sub>) = 3,0757</p>
         </div>
       </div>
       <div class="card-body flush">
@@ -168,41 +253,41 @@ Langkah 6         : U_i   = (Q_i / Q_max) &times; 100%    (peringkat diurutkan d
                 <td class="center mono-num"><strong>1</strong></td>
                 <td><span class="code-chip">A4</span></td>
                 <td class="cell-primary">HP Pavilion 14 Plus (14-eh1000)</td>
-                <td class="num mono-num">0,2119</td>
-                <td class="num mono-num">0,1176</td>
-                <td class="num mono-num">0,6675</td>
-                <td class="num mono-num"><strong>0,2947</strong></td>
+                <td class="num mono-num">0,1875</td>
+                <td class="num mono-num">0,1273</td>
+                <td class="num mono-num">0,5714</td>
+                <td class="num mono-num"><strong>0,2618</strong></td>
                 <td class="num mono-num"><strong>100,00%</strong></td>
               </tr>
               <tr>
                 <td class="center mono-num">2</td>
-                <td><span class="code-chip">A2</span></td>
-                <td class="cell-primary">Lenovo IdeaPad Slim 3i (14IAH8)</td>
-                <td class="num mono-num">0,1587</td>
-                <td class="num mono-num">0,1129</td>
-                <td class="num mono-num">0,6948</td>
-                <td class="num mono-num">0,2448</td>
-                <td class="num mono-num">83,07%</td>
+                <td><span class="code-chip">A3</span></td>
+                <td class="cell-primary">Acer Aspire Lite 14 (AL14-31P)</td>
+                <td class="num mono-num">0,1250</td>
+                <td class="num mono-num">0,0727</td>
+                <td class="num mono-num">1,0000</td>
+                <td class="num mono-num">0,2551</td>
+                <td class="num mono-num">97,42%</td>
               </tr>
               <tr>
                 <td class="center mono-num">3</td>
-                <td><span class="code-chip">A3</span></td>
-                <td class="cell-primary">Acer Aspire Lite 14 (AL14-31P)</td>
-                <td class="num mono-num">0,1080</td>
-                <td class="num mono-num">0,0785</td>
-                <td class="num mono-num">1,0000</td>
-                <td class="num mono-num">0,2321</td>
-                <td class="num mono-num">78,74%</td>
+                <td><span class="code-chip">A1</span></td>
+                <td class="cell-primary">ASUS Vivobook Go 14 (E1404FA)</td>
+                <td class="num mono-num">0,1292</td>
+                <td class="num mono-num">0,0818</td>
+                <td class="num mono-num">0,8889</td>
+                <td class="num mono-num">0,2448</td>
+                <td class="num mono-num">93,49%</td>
               </tr>
               <tr>
                 <td class="center mono-num">4</td>
-                <td><span class="code-chip">A1</span></td>
-                <td class="cell-primary">ASUS Vivobook Go 14 (E1404FA)</td>
-                <td class="num mono-num">0,1214</td>
-                <td class="num mono-num">0,0910</td>
-                <td class="num mono-num">0,8621</td>
-                <td class="num mono-num">0,2284</td>
-                <td class="num mono-num">77,48%</td>
+                <td><span class="code-chip">A2</span></td>
+                <td class="cell-primary">Lenovo IdeaPad Slim 3i (14IAH8)</td>
+                <td class="num mono-num">0,1583</td>
+                <td class="num mono-num">0,1182</td>
+                <td class="num mono-num">0,6154</td>
+                <td class="num mono-num">0,2384</td>
+                <td class="num mono-num">91,04%</td>
               </tr>
             </tbody>
           </table>
@@ -217,16 +302,16 @@ Langkah 6         : U_i   = (Q_i / Q_max) &times; 100%    (peringkat diurutkan d
     <section class="card">
       <div class="card-header">
         <div class="card-title-group">
-          <h2 class="card-title">5. Panduan Kustomisasi Langsung</h2>
+          <h2 class="card-title">6. Panduan Kustomisasi Langsung</h2>
           <p class="card-desc">Seluruh fitur pengelolaan kriteria, alternatif, dan penyaringan tersedia langsung tanpa autentikasi</p>
         </div>
       </div>
       <div class="card-body">
         <ul class="docs-list">
-          <li><strong>Penyaringan Kelayakan Dinamis:</strong> Pada menu <em>Perhitungan COPRAS</em>, isi batas maksimal untuk kriteria Biaya (&le;) atau batas minimal untuk kriteria Manfaat (&ge;), atau pilih preset cepat (<em>Semua</em>, <em>Hemat &le; 7 Jt</em>, <em>RAM &ge; 16 GB</em>). Status <em>Layak/Gugur</em> dan seluruh tabel 6 langkah otomatis dihitung ulang.</li>
-          <li><strong>Kelola Kriteria &amp; Bobot:</strong> Ubah bobot langsung pada tabel dengan normalisasi otomatis ke <code>1,000</code>, atau tambah kriteria baru (misalnya Garansi atau Ukuran Layar). Kriteria baru otomatis masuk ke matriks spesifikasi dan penyaringan.</li>
-          <li><strong>Kelola Alternatif &amp; Nilai:</strong> Tambah kandidat laptop baru atau ubah angka spesifikasi langsung pada sel matriks. Semua nilai divalidasi harus lebih besar dari nol (&gt; 0) dan disimpan di penyimpanan lokal peramban.</li>
-          <li><strong>Reset Default &amp; Cetak Laporan:</strong> Gunakan tombol <em>Reset Default</em> di bagian bawah bilah sisi untuk mengembalikan data kanonis Excel kapan saja, atau klik <em>Cetak Laporan</em> pada halaman Perhitungan COPRAS untuk menghasilkan laporan cetak formal Times New Roman.</li>
+          <li><strong>Penyaringan Kelayakan Dinamis:</strong> Pada menu <em>Perhitungan COPRAS</em>, pilih batas rentang maksimal untuk kriteria Biaya (&le;) atau batas rentang minimal untuk kriteria Manfaat (&ge;), atau gunakan preset cepat (<em>Semua</em>, <em>Hemat &le; 7,9 Jt</em>, <em>RAM &ge; 16 GB</em>). Status <em>Layak/Gugur</em> dan seluruh tabel 6 langkah otomatis dihitung ulang.</li>
+          <li><strong>Kelola Kriteria &amp; Bobot:</strong> Ubah bobot langsung pada tabel dengan normalisasi otomatis ke <code>1,000</code>, atau tambah kriteria baru (misalnya Garansi atau Ukuran Layar). Kriteria baru otomatis mendapatkan skala sub-kriteria 1&ndash;5 dan masuk ke matriks serta penyaringan.</li>
+          <li><strong>Kelola Alternatif &amp; Rentang Nilai:</strong> Tambah kandidat laptop baru atau ubah kategori rentang spesifikasi langsung melalui dropdown pada setiap sel matriks. Nilai otomatis dikonversi ke skor 1&ndash;5 dan disimpan di penyimpanan lokal peramban.</li>
+          <li><strong>Reset Default &amp; Cetak Laporan:</strong> Gunakan tombol <em>Reset Default</em> di bagian bawah bilah sisi untuk mengembalikan data default kapan saja, atau klik <em>Cetak Laporan</em> pada halaman Perhitungan COPRAS untuk menghasilkan laporan cetak formal Times New Roman.</li>
         </ul>
       </div>
     </section>
