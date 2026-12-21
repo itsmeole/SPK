@@ -352,8 +352,9 @@
       '<div class="card-header">' +
       '<div class="card-title-group">' +
       '<h2 class="card-title">Tabel Konversi Sub-Kriteria (Range &rarr; Skor 1&ndash;5)</h2>' +
-      '<p class="card-desc">Rentang spesifikasi dikonversi ke skor 1&ndash;5 sebelum masuk matriks keputusan COPRAS</p>' +
+      '<p class="card-desc">Rentang spesifikasi dan keterangannya dikonversi ke skor 1&ndash;5 sebelum masuk matriks COPRAS</p>' +
       '</div>' +
+      '<button type="button" class="btn btn-link" data-go-view="kriteria">Edit Rentang &rarr;</button>' +
       '</div>' +
       '<div class="card-body flush"><div class="table-wrap">' +
       '<table class="data-table"><thead><tr>' +
@@ -370,7 +371,9 @@
         '<td><span class="badge ' + badgeCls + '">' + attrLabel + '</span></td>';
       for (var s = 1; s <= 5; s++) {
         var found = subs.find(function (item) { return Number(item.skor) === s; });
-        html += '<td>' + esc(found ? found.label : 'Skor ' + s) + '</td>';
+        var lblTxt = found && found.label ? found.label : 'Skor ' + s;
+        var ketTxt = found && found.keterangan ? '<span class="sub-ket">' + esc(found.keterangan) + '</span>' : '';
+        html += '<td><div>' + esc(lblTxt) + '</div>' + ketTxt + '</td>';
       }
       html += '</tr>';
     });
@@ -483,7 +486,8 @@
 
       subs.forEach(function (s) {
         var sel = curVal === String(s.skor) ? ' selected' : '';
-        html += '<option value="' + esc(s.skor) + '"' + sel + '>' + opSym + esc(s.label) + ' (Skor ' + esc(s.skor) + ')</option>';
+        var ketPart = s.keterangan ? ' · ' + s.keterangan : '';
+        html += '<option value="' + esc(s.skor) + '"' + sel + '>' + opSym + esc(s.label + ketPart) + ' (Skor ' + esc(s.skor) + ')</option>';
       });
 
       html += '</select></div>';
@@ -1038,8 +1042,55 @@
       '<span class="cell-muted">Perubahan bobot langsung tersimpan &amp; dinormalisasi otomatis</span>' +
       '</div>';
 
+    function buildRangeEditorRows(subs) {
+      var list = Array.isArray(subs) && subs.length === 5 ? subs : window.SPKData.getDefaultSubkriteria();
+      var out =
+        '<div class="range-editor-grid">' +
+        '<div class="range-editor-head">' +
+        '<span>Skor</span>' +
+        '<span>Rentang / Nilai Spesifikasi</span>' +
+        '<span>Keterangan (Opsional)</span>' +
+        '</div>';
+      for (var s = 1; s <= 5; s++) {
+        var item = list.find(function (x) { return Number(x.skor) === s; }) || { skor: s, label: 'Rentang ' + s, keterangan: '' };
+        out +=
+          '<div class="range-editor-row">' +
+          '<span class="code-chip">Skor ' + s + '</span>' +
+          '<input type="text" class="input" id="rfLabel_' + s + '" value="' + esc(item.label || '') + '" placeholder="Mis. 8 – 9,9 jt" required />' +
+          '<input type="text" class="input" id="rfKet_' + s + '" value="' + esc(item.keterangan || '') + '" placeholder="Mis. Murah / Sedang / Mahal" />' +
+          '</div>';
+      }
+      out += '</div>';
+      return out;
+    }
+
+    // Dedicated Range Editor Card (mode === 'range')
+    if (state.kriteriaFormMode === 'range') {
+      var rangeTarget = db.kriteria.find(function (k) { return k.id === state.editingKriteriaId; });
+      if (rangeTarget) {
+        html +=
+          '<section class="card editor-card">' +
+          '<div class="card-header">' +
+          '<div class="card-title-group">' +
+          '<h2 class="card-title">Edit Rentang &amp; Keterangan &mdash; ' + esc(rangeTarget.kode + ' ' + rangeTarget.nama) + '</h2>' +
+          '<p class="card-desc">Sesuaikan rentang spesifikasi dan label keterangan untuk skor 1 sampai 5. Perubahan otomatis diterapkan di seluruh dropdown &amp; tabel.</p>' +
+          '</div>' +
+          '</div>' +
+          '<div class="card-body">' +
+          '<form id="rangeForm" novalidate>' +
+          buildRangeEditorRows(rangeTarget.subkriteria) +
+          '<div class="form-actions">' +
+          '<button type="button" class="btn" id="btnCancelKriteriaForm">Batal</button>' +
+          '<button type="submit" class="btn btn-primary">Simpan Rentang</button>' +
+          '</div>' +
+          '</form>' +
+          '</div>' +
+          '</section>';
+      }
+    }
+
     // Add / Edit Criterion Form Card
-    if (state.kriteriaFormMode) {
+    if (state.kriteriaFormMode === 'add' || state.kriteriaFormMode === 'edit') {
       var isEdit = state.kriteriaFormMode === 'edit';
       var target = isEdit
         ? db.kriteria.find(function (k) { return k.id === state.editingKriteriaId; })
@@ -1053,8 +1104,8 @@
         '<h2 class="card-title">' + (isEdit ? 'Ubah Kriteria ' + esc(target.kode) : 'Tambah Kriteria Baru') + '</h2>' +
         '<p class="card-desc">' +
         (isEdit
-          ? 'Perbarui atribut, satuan, bobot, atau keterangan syarat kriteria'
-          : 'Kriteria baru akan otomatis ditambahkan ke matriks alternatif dan penyaringan COPRAS') +
+          ? 'Perbarui atribut, satuan, bobot, keterangan syarat, dan rentang sub-kriteria'
+          : 'Kriteria baru beserta rentang skor 1–5 akan otomatis ditambahkan ke matriks alternatif dan penyaringan COPRAS') +
         '</p>' +
         '</div>' +
         '</div>' +
@@ -1086,8 +1137,14 @@
         '</div>' +
         (!isEdit
           ? '<div class="form-group">' +
-            '<label class="form-label" for="kfDefaultVal">Nilai Awal Alternatif (&gt; 0)</label>' +
-            '<input type="number" step="any" min="0.01" class="input" id="kfDefaultVal" value="1" required />' +
+            '<label class="form-label" for="kfDefaultVal">Skor Awal Alternatif</label>' +
+            '<select class="select" id="kfDefaultVal">' +
+            '<option value="1">Skor 1</option>' +
+            '<option value="2">Skor 2</option>' +
+            '<option value="3" selected>Skor 3 (Sedang)</option>' +
+            '<option value="4">Skor 4</option>' +
+            '<option value="5">Skor 5</option>' +
+            '</select>' +
             '<span class="form-hint">Dapat disesuaikan per laptop di menu Alternatif</span>' +
             '</div>'
           : '<div class="form-group">' +
@@ -1098,6 +1155,11 @@
         '<div class="form-group" style="margin-top:14px;">' +
         '<label class="form-label" for="kfSyarat">Keterangan Syarat</label>' +
         '<input type="text" class="input" id="kfSyarat" value="' + esc(isEdit ? target.syarat_info : '') + '" placeholder="Contoh: Semakin tinggi semakin baik (durasi garansi resmi)" />' +
+        '</div>' +
+        '<div class="range-editor-section">' +
+        '<h3 class="range-editor-title">Rentang Sub-Kriteria &amp; Keterangan (Skor 1&ndash;5)</h3>' +
+        '<p class="range-editor-desc">Isi rentang nilai beserta keterangannya (mis. Skor 1: &lt; 6 jt &mdash; Sangat Murah, Skor 3: 8 &ndash; 9,9 jt &mdash; Sedang)</p>' +
+        buildRangeEditorRows(isEdit ? target.subkriteria : window.SPKData.getDefaultSubkriteria()) +
         '</div>' +
         '<div class="form-actions">' +
         '<button type="button" class="btn" id="btnCancelKriteriaForm">Batal</button>' +
@@ -1154,6 +1216,7 @@
           '<button type="button" class="btn btn-xs" data-cancel-del-k="1">Batal</button>';
       } else {
         html +=
+          '<button type="button" class="btn btn-xs" data-range-k="' + esc(k.id) + '">Edit Rentang</button>' +
           '<button type="button" class="btn btn-xs" data-edit-k="' + esc(k.id) + '">Ubah</button>' +
           '<button type="button" class="btn btn-xs btn-ghost" data-ask-del-k="' + esc(k.id) + '">Hapus</button>';
       }
@@ -1202,6 +1265,14 @@
       });
     }
 
+    var rangeForm = document.getElementById('rangeForm');
+    if (rangeForm) {
+      rangeForm.addEventListener('submit', function (e) {
+        e.preventDefault();
+        handleRangeOnlySubmit();
+      });
+    }
+
     // Inline weight editing (live without re-rendering DOM so focus stays put)
     document.querySelectorAll('input[data-inline-weight]').forEach(function (inp) {
       inp.addEventListener('input', function () {
@@ -1230,6 +1301,17 @@
           window.SPKData.saveData(state.db);
           refreshInlineNormalizedWeights();
         }
+      });
+    });
+
+    document.querySelectorAll('button[data-range-k]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        state.kriteriaFormMode = 'range';
+        state.editingKriteriaId = btn.getAttribute('data-range-k');
+        state.deletingKriteriaId = null;
+        state.kriteriaError = '';
+        state.kriteriaSuccess = '';
+        render();
       });
     });
 
@@ -1304,6 +1386,48 @@
     if (tblNorm) tblNorm.textContent = fmtFixed(bobotInfo.totalNormal, 3);
   }
 
+  function readRangeEditorValues() {
+    var result = [];
+    for (var s = 1; s <= 5; s++) {
+      var lblEl = document.getElementById('rfLabel_' + s);
+      var ketEl = document.getElementById('rfKet_' + s);
+      var lbl = lblEl ? lblEl.value.trim() : '';
+      var ket = ketEl ? ketEl.value.trim() : '';
+      if (!lbl) {
+        return { error: 'Rentang untuk Skor ' + s + ' wajib diisi.' };
+      }
+      result.push({ skor: s, label: lbl, keterangan: ket });
+    }
+    return { items: result };
+  }
+
+  function handleRangeOnlySubmit() {
+    var parsed = readRangeEditorValues();
+    if (parsed.error) {
+      state.kriteriaError = parsed.error;
+      var errBox = document.getElementById('kriteriaErrorBox');
+      if (errBox) {
+        errBox.style.display = 'flex';
+        var sp = errBox.querySelector('span');
+        if (sp) sp.textContent = parsed.error;
+      } else {
+        render();
+      }
+      return;
+    }
+
+    var target = state.db.kriteria.find(function (k) { return k.id === state.editingKriteriaId; });
+    if (target) {
+      target.subkriteria = parsed.items;
+      window.SPKData.saveData(state.db);
+      state.kriteriaSuccess = 'Rentang & keterangan sub-kriteria ' + target.kode + ' (' + target.nama + ') berhasil diperbarui.';
+    }
+    state.kriteriaFormMode = null;
+    state.editingKriteriaId = null;
+    state.kriteriaError = '';
+    render();
+  }
+
   function handleKriteriaSubmit() {
     var kode = (document.getElementById('kfKode').value || '').trim().toUpperCase();
     var nama = (document.getElementById('kfNama').value || '').trim();
@@ -1339,6 +1463,12 @@
       return;
     }
 
+    var rangeParsed = readRangeEditorValues();
+    if (rangeParsed.error) {
+      showKriteriaInlineError(rangeParsed.error);
+      return;
+    }
+
     if (state.kriteriaFormMode === 'add') {
       var exists = state.db.kriteria.some(function (k) {
         return k.id.toUpperCase() === kode || k.kode.toUpperCase() === kode;
@@ -1350,8 +1480,8 @@
 
       var defValRaw = (document.getElementById('kfDefaultVal').value || '').trim();
       var defVal = Number(defValRaw);
-      if (defValRaw === '' || !Number.isFinite(defVal) || defVal <= 0) {
-        showKriteriaInlineError('Nilai awal alternatif harus berupa angka positif (> 0).');
+      if (defValRaw === '' || !Number.isFinite(defVal) || defVal < 1 || defVal > 5) {
+        showKriteriaInlineError('Skor awal alternatif harus antara 1 sampai 5.');
         return;
       }
 
@@ -1363,7 +1493,7 @@
         atribut: atribut,
         bobot: bobot,
         syarat_info: syarat || (atribut === 'biaya' ? 'Semakin rendah semakin baik' : 'Semakin besar semakin baik'),
-        subkriteria: window.SPKData.getDefaultSubkriteria()
+        subkriteria: rangeParsed.items
       });
 
       state.db.alternatif.forEach(function (alt) {
@@ -1375,7 +1505,7 @@
       state.kriteriaFormMode = null;
       state.kriteriaError = '';
       state.kriteriaSuccess =
-        'Kriteria ' + kode + ' (' + nama + ') berhasil ditambahkan. Nilai tiap laptop dapat disesuaikan di menu Kelola Alternatif & Nilai.';
+        'Kriteria ' + kode + ' (' + nama + ') beserta rentang skor 1–5 berhasil ditambahkan.';
       render();
     } else {
       var target = state.db.kriteria.find(function (k) { return k.id === state.editingKriteriaId; });
@@ -1385,12 +1515,13 @@
         target.atribut = atribut;
         target.bobot = bobot;
         target.syarat_info = syarat;
+        target.subkriteria = rangeParsed.items;
         window.SPKData.saveData(state.db);
       }
       state.kriteriaFormMode = null;
       state.editingKriteriaId = null;
       state.kriteriaError = '';
-      state.kriteriaSuccess = 'Perubahan kriteria ' + kode + ' berhasil disimpan.';
+      state.kriteriaSuccess = 'Perubahan kriteria dan rentang ' + kode + ' berhasil disimpan.';
       render();
     }
   }
@@ -1463,7 +1594,8 @@
           '<select class="select" id="afVal_' + esc(k.id) + '" data-af-crit="' + esc(k.id) + '">';
         subs.forEach(function (s) {
           var sel = curVal === String(s.skor) ? ' selected' : '';
-          html += '<option value="' + esc(s.skor) + '"' + sel + '>' + esc(s.label) + ' (Skor ' + esc(s.skor) + ')</option>';
+          var ketPart = s.keterangan ? ' · ' + s.keterangan : '';
+          html += '<option value="' + esc(s.skor) + '"' + sel + '>' + esc(s.label + ketPart) + ' (Skor ' + esc(s.skor) + ')</option>';
         });
         html += '</select></div>';
       });

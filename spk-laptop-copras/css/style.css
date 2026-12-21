@@ -1024,6 +1024,57 @@ sup {
   justify-content: flex-end;
 }
 
+/* ---------- Sub-Criteria Range Editor ---------- */
+
+.range-editor-section {
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.range-editor-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-primary);
+  margin: 0 0 2px;
+}
+
+.range-editor-desc {
+  font-size: 12px;
+  color: var(--text-secondary);
+  margin: 0 0 12px;
+}
+
+.range-editor-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.range-editor-head,
+.range-editor-row {
+  display: grid;
+  grid-template-columns: 74px minmax(0, 1fr) minmax(0, 1fr);
+  gap: 10px;
+  align-items: center;
+}
+
+.range-editor-head {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--text-secondary);
+  padding: 0 2px;
+}
+
+.sub-ket {
+  display: block;
+  font-size: 11px;
+  color: var(--text-secondary);
+  margin-top: 2px;
+}
+
 /* ---------- Empty State ---------- */
 
 .empty-state {

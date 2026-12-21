@@ -6,14 +6,14 @@
 (function (global) {
   'use strict';
 
-  var STORAGE_KEY = 'spk_copras_laptop_v4';
+  var STORAGE_KEY = 'spk_copras_laptop_v5';
 
   var DEFAULT_SUBKRITERIA_TEMPLATE = [
-    { skor: 1, label: 'Sangat Rendah (1)' },
-    { skor: 2, label: 'Rendah (2)' },
-    { skor: 3, label: 'Sedang (3)' },
-    { skor: 4, label: 'Tinggi (4)' },
-    { skor: 5, label: 'Sangat Tinggi (5)' }
+    { skor: 1, label: 'Rentang 1', keterangan: 'Sangat Rendah' },
+    { skor: 2, label: 'Rentang 2', keterangan: 'Rendah' },
+    { skor: 3, label: 'Rentang 3', keterangan: 'Sedang' },
+    { skor: 4, label: 'Rentang 4', keterangan: 'Tinggi' },
+    { skor: 5, label: 'Rentang 5', keterangan: 'Sangat Tinggi' }
   ];
 
   var DEFAULT_KRITERIA = [
@@ -26,11 +26,11 @@
       bobot: 30,
       syarat_info: 'Semakin rendah semakin baik (skor 1 = termurah, skor 5 = termahal)',
       subkriteria: [
-        { skor: 1, label: '< 6 jt' },
-        { skor: 2, label: '6 – 7,9 jt' },
-        { skor: 3, label: '8 – 9,9 jt' },
-        { skor: 4, label: '10 – 11,9 jt' },
-        { skor: 5, label: '≥ 12 jt' }
+        { skor: 1, label: '< 6 jt', keterangan: 'Sangat Murah' },
+        { skor: 2, label: '6 – 7,9 jt', keterangan: 'Murah' },
+        { skor: 3, label: '8 – 9,9 jt', keterangan: 'Sedang' },
+        { skor: 4, label: '10 – 11,9 jt', keterangan: 'Mahal' },
+        { skor: 5, label: '≥ 12 jt', keterangan: 'Sangat Mahal' }
       ]
     },
     {
@@ -42,11 +42,11 @@
       bobot: 25,
       syarat_info: 'Semakin besar semakin baik (kapasitas memori)',
       subkriteria: [
-        { skor: 1, label: '≤ 4 GB' },
-        { skor: 2, label: '8 GB' },
-        { skor: 3, label: '12 GB' },
-        { skor: 4, label: '16 GB' },
-        { skor: 5, label: '≥ 32 GB' }
+        { skor: 1, label: '≤ 4 GB', keterangan: 'Sangat Kecil' },
+        { skor: 2, label: '8 GB', keterangan: 'Cukup' },
+        { skor: 3, label: '12 GB', keterangan: 'Menengah' },
+        { skor: 4, label: '16 GB', keterangan: 'Besar' },
+        { skor: 5, label: '≥ 32 GB', keterangan: 'Sangat Besar' }
       ]
     },
     {
@@ -58,11 +58,11 @@
       bobot: 20,
       syarat_info: 'Semakin besar semakin baik (kapasitas penyimpanan)',
       subkriteria: [
-        { skor: 1, label: '≤ 128 GB' },
-        { skor: 2, label: '256 GB' },
-        { skor: 3, label: '512 GB' },
-        { skor: 4, label: '1 TB' },
-        { skor: 5, label: '≥ 2048 GB' }
+        { skor: 1, label: '≤ 128 GB', keterangan: 'Sangat Kecil' },
+        { skor: 2, label: '256 GB', keterangan: 'Cukup' },
+        { skor: 3, label: '512 GB', keterangan: 'Menengah' },
+        { skor: 4, label: '1 TB', keterangan: 'Besar' },
+        { skor: 5, label: '≥ 2048 GB', keterangan: 'Sangat Besar' }
       ]
     },
     {
@@ -74,11 +74,11 @@
       bobot: 15,
       syarat_info: 'Semakin lama semakin baik (ketahanan pemakaian)',
       subkriteria: [
-        { skor: 1, label: '< 6 jam' },
-        { skor: 2, label: '6 – 7 jam' },
-        { skor: 3, label: '8 – 9 jam' },
-        { skor: 4, label: '10 – 12 jam' },
-        { skor: 5, label: '> 12 jam' }
+        { skor: 1, label: '< 6 jam', keterangan: 'Sangat Singkat' },
+        { skor: 2, label: '6 – 7 jam', keterangan: 'Singkat' },
+        { skor: 3, label: '8 – 9 jam', keterangan: 'Sedang' },
+        { skor: 4, label: '10 – 12 jam', keterangan: 'Awet' },
+        { skor: 5, label: '> 12 jam', keterangan: 'Sangat Awet' }
       ]
     },
     {
@@ -90,11 +90,11 @@
       bobot: 10,
       syarat_info: 'Semakin ringan semakin baik (skor 1 = paling ringan, skor 5 = terberat)',
       subkriteria: [
-        { skor: 1, label: '≤ 1,3 kg' },
-        { skor: 2, label: '1,31 – 1,5 kg' },
-        { skor: 3, label: '1,51 – 1,7 kg' },
-        { skor: 4, label: '1,71 – 2,0 kg' },
-        { skor: 5, label: '> 2,0 kg' }
+        { skor: 1, label: '≤ 1,3 kg', keterangan: 'Sangat Ringan' },
+        { skor: 2, label: '1,31 – 1,5 kg', keterangan: 'Ringan' },
+        { skor: 3, label: '1,51 – 1,7 kg', keterangan: 'Sedang' },
+        { skor: 4, label: '1,71 – 2,0 kg', keterangan: 'Agak Berat' },
+        { skor: 5, label: '> 2,0 kg', keterangan: 'Berat' }
       ]
     }
   ];
@@ -135,16 +135,28 @@
     return deepClone(DEFAULT_SUBKRITERIA_TEMPLATE);
   }
 
+  function getSubkriteriaItem(kriteriaObj, skor) {
+    var num = Number(skor);
+    if (!Number.isFinite(num)) return null;
+    if (kriteriaObj && Array.isArray(kriteriaObj.subkriteria)) {
+      return kriteriaObj.subkriteria.find(function (s) {
+        return Number(s.skor) === num;
+      }) || null;
+    }
+    return null;
+  }
+
   function getSubkriteriaLabel(kriteriaObj, skor) {
     var num = Number(skor);
     if (!Number.isFinite(num)) return '—';
-    if (kriteriaObj && Array.isArray(kriteriaObj.subkriteria)) {
-      var found = kriteriaObj.subkriteria.find(function (s) {
-        return Number(s.skor) === num;
-      });
-      if (found) return found.label;
-    }
+    var found = getSubkriteriaItem(kriteriaObj, num);
+    if (found && found.label) return found.label;
     return 'Skor ' + num;
+  }
+
+  function getSubkriteriaKeterangan(kriteriaObj, skor) {
+    var found = getSubkriteriaItem(kriteriaObj, skor);
+    return found && found.keterangan ? found.keterangan : '';
   }
 
   function getDefaultData() {
@@ -238,7 +250,9 @@
     DEFAULT_ALTERNATIF: DEFAULT_ALTERNATIF,
     getDefaultData: getDefaultData,
     getDefaultSubkriteria: getDefaultSubkriteria,
+    getSubkriteriaItem: getSubkriteriaItem,
     getSubkriteriaLabel: getSubkriteriaLabel,
+    getSubkriteriaKeterangan: getSubkriteriaKeterangan,
     loadData: loadData,
     saveData: saveData,
     resetData: resetData,
